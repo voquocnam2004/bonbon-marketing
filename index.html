@@ -63,8 +63,9 @@ textarea{min-height:60px}.acts{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0
  <div class="logo">Bonbon Marketing</div>
  <nav class="app-tabs" aria-label="Trang làm việc">
   <button class="btn" data-view="office" aria-controls="view-office">Văn phòng</button>
-  <button class="btn" data-view="board" aria-controls="view-board" aria-current="page">Bảng task</button>
   <button class="btn" data-view="review" aria-controls="view-review">Duyệt (<span id="review-count">0</span>)</button>
+  <button class="btn" data-view="board" aria-controls="view-board" aria-current="page">Bảng task</button>
+  <button class="btn" data-view="calendar" aria-controls="view-calendar">Lịch</button>
  </nav>
  <div class="sp"></div>
  <div class="role" id="who"></div>
@@ -73,14 +74,37 @@ textarea{min-height:60px}.acts{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0
  <button class="btn sm" id="bOut">Đăng xuất</button>
 </header>
 <main>
-<section id="view-board" aria-label="Bảng task">
+<div id="task-tools">
 <nav aria-label="Thương hiệu">
  <div class="tab bb on" data-b="bb">Bonbon Mobility</div>
  <div class="tab vetc" data-b="vetc">VETC Rửa Xe</div>
  <label class="chk"><input type="checkbox" id="mine" style="width:auto"> Việc của tôi</label>
  <div class="sp"></div><button class="btn sm" id="bPush">Bật thông báo</button>
 </nav>
+<div class="task-filters" role="group" aria-label="Tìm kiếm và lọc task">
+ <input id="task-search" type="search" aria-label="Tìm task" placeholder="Tìm task">
+ <button class="btn" id="filter-toggle" aria-controls="filter-options" aria-expanded="false">Lọc</button>
+ <div id="filter-options">
+  <select id="filter-type" aria-label="Loại việc"><option value="">Mọi loại việc</option></select>
+  <select id="filter-priority" aria-label="Ưu tiên"><option value="">Mọi ưu tiên</option><option>Cao</option><option>Trung bình</option><option>Thấp</option></select>
+  <select id="filter-assignee" aria-label="Người làm"><option value="">Mọi người làm</option></select>
+  <select id="filter-due" aria-label="Khoảng hạn chót"><option value="">Mọi hạn chót</option><option value="late">Trễ hạn</option><option value="today">Hôm nay</option><option value="next">7 ngày tới</option><option value="month">Tháng này</option></select>
+ </div>
+ <button class="btn sm" id="filter-clear" hidden>Xoá lọc</button>
+ <span id="filter-count" role="status"></span>
+</div>
+</div>
+<section id="view-board" aria-label="Bảng task">
 <div class="board" id="board"></div>
+</section>
+<section id="view-calendar" aria-label="Lịch tuần" hidden>
+ <div class="week-nav">
+  <button class="btn" data-week="-1">‹ Tuần trước</button>
+  <button class="btn" data-week="0">Hôm nay</button>
+  <button class="btn" data-week="1">Tuần sau ›</button>
+  <h2 id="week-title" aria-live="polite"></h2>
+ </div>
+ <div id="week-days" class="week-days"></div>
 </section>
 <section id="view-office" aria-label="Văn phòng" hidden>
  <p id="office-status" class="view-status" role="status"></p>

@@ -30,6 +30,78 @@ let view = "board", reviewId = null, questions = [], questionsError = false;
 let showAnswered = false, questionsLoaded = false, rooms = {}, village, villageLoading;
 const answerDrafts = new Map();
 const pendingAnswers = new Set();
+const DAY = 864e5, VN_OFFSET = 7 * 36e5;
+const vnDay = timestamp => Math.floor((timestamp + VN_OFFSET) / DAY);
+const dateLabel = new Intl.DateTimeFormat("vi-VN", { day: "2-digit", month: "2-digit", timeZone: "UTC" });
+const weekdays = ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ nhật"];
+let weekOffset = 0;
+const fold = value => String(value ?? "").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d");
+const filters = Object.fromEntries(["search", "type", "priority", "assignee", "due"].map(key =>
+  [key, $(key === "search" ? "#task-search" : "#filter-" + key)]));
+for (const type of TYPES) filters.type.add(new Option(type, type));
+for (const [id, person] of Object.entries(P)) filters.assignee.add(new Option(person.n, id));
+const filterKey = "bonbon-task-filters";
+try {
+  const stored = JSON.parse(localStorage.getItem(filterKey)) || {};
+  $("#mine").checked = stored.mine === true;
+  for (const [key, control] of Object.entries(filters)) {
+    if (typeof stored[key] === "string") control.value = stored[key];
+    if (control instanceof HTMLSelectElement && control.selectedIndex < 0) control.selectedIndex = 0;
+  }
+} catch {}
+
+function updateFilters() {
+  try {
+    const values = Object.fromEntries(
+      Object.entries(filters).map(([key, control]) => [key, control.value])
+    );
+    localStorage.setItem(filterKey, JSON.stringify({ ...values, mine: $("#mine").checked }));
+  } catch {}
+  render();
+}
+for (const control of Object.values(filters)) control.addEventListener("input", updateFilters);
+$("#filter-clear").onclick = () => {
+  for (const control of Object.values(filters)) control.value = "";
+  $("#mine").checked = false;
+  filters.search.focus();
+  updateFilters();
+};
+$("#filter-toggle").onclick = () => {
+  const open = $("#filter-toggle").getAttribute("aria-expanded") === "true";
+  $("#filter-toggle").setAttribute("aria-expanded", String(!open));
+};
+document.querySelectorAll("[data-week]").forEach(button => {
+  button.onclick = () => {
+    const step = Number(button.dataset.week);
+    weekOffset = step ? weekOffset + step : 0;
+    render();
+  };
+});
+
+function filteredTasks(timestamp) {
+  const search = fold(filters.search.value.trim());
+  const mine = $("#mine").checked;
+  const today = vnDay(timestamp);
+  const month = new Date(today * DAY).toISOString().slice(0, 7);
+  return T.filter(t => {
+    if (t.b !== brand || (mine && t.a !== me)) return false;
+    if (filters.type.value && t.ty !== filters.type.value) return false;
+    if (filters.priority.value && t.pr !== filters.priority.value) return false;
+    if (filters.assignee.value && t.a !== filters.assignee.value) return false;
+    if (search && ![t.t, t.desc, ...(t.cm || []).map(c => c.x)].some(value => fold(value).includes(search))) return false;
+    if (!filters.due.value) return true;
+    const due = Date.parse(t.due);
+    if (!Number.isFinite(due)) return false;
+    const day = vnDay(due);
+    switch (filters.due.value) {
+      case "late": return t.st !== "done" && due < timestamp;
+      case "today": return day === today;
+      case "next": return day > today && day <= today + 7;
+      case "month": return new Date(day * DAY).toISOString().startsWith(month);
+    }
+    return true;
+  });
+}
 
 $("#bLogin").onclick = async () => {
   $("#lerr").textContent = "";
@@ -59,24 +131,58 @@ function wk(s) { const x = new Date(s), d = (x.getDay() + 6) % 7; x.setDate(x.ge
 function render() {
   if (!me) return;
   document.querySelectorAll(".tab").forEach(e => e.classList.toggle("on", e.dataset.b === brand));
-  const mine = $("#mine").checked, bc = brand === "bb" ? "#32C864" : "#2f5d8a";
-  $("#board").innerHTML = COLS.map(([k, l, c]) => {
-    const L = T.filter(t => t.b === brand && t.st === k && (!mine || t.a === me));
-    let body = "";
-    if (k === "done") { L.sort((a, b) => new Date(b.doneAt) - new Date(a.doneAt)); let g = ""; L.forEach(t => { const w = wk(t.doneAt); if (w !== g) { g = w; body += `<div class="wk">${w}</div>`; } body += card(t, bc); }); }
-    else { L.sort((a, b) => new Date(a.due || 0) - new Date(b.due || 0)); body = L.map(t => card(t, bc)).join(""); }
-    return `<div class="col" data-c="${k}" style="--c:${c}"><h3>${l}<span>${L.length}</span></h3>${body}</div>`;
-  }).join("");
+  const timestamp = Date.now(), tasks = filteredTasks(timestamp);
+  const bc = brand === "bb" ? "#32C864" : "#2f5d8a";
+  $("#filter-clear").hidden = !$("#mine").checked && !Object.values(filters).some(control => control.value);
+  const count = view === "calendar" ? renderCalendar(tasks, timestamp) : tasks.length;
+  $("#filter-count").textContent = count + " task khớp" + (view === "calendar" ? " trong tuần" : "");
+  if (view === "board") {
+    $("#board").innerHTML = COLS.map(([k, l, c]) => {
+      const L = tasks.filter(t => t.st === k);
+      let body = "";
+      if (k === "done") { L.sort((a, b) => new Date(b.doneAt) - new Date(a.doneAt)); let g = ""; L.forEach(t => { const w = wk(t.doneAt); if (w !== g) { g = w; body += `<div class="wk">${w}</div>`; } body += card(t, bc); }); }
+      else { L.sort((a, b) => new Date(a.due || 0) - new Date(b.due || 0)); body = L.map(t => card(t, bc)).join(""); }
+      return `<div class="col" data-c="${k}" style="--c:${c}"><h3>${l}<span>${L.length}</span></h3>${body}</div>`;
+    }).join("");
+  }
   const un = N.filter(n => n.to?.includes(me) && !n.r?.includes(me));
   $("#nCount").textContent = un.length; $("#nCount").style.display = un.length ? "" : "none";
   $("#nlist").innerHTML = N.filter(n => n.to?.includes(me)).map(n => `<div class="nt ${n.r?.includes(me) ? "" : "new"}" data-t="${esc(n.t)}" data-n="${esc(n.id)}">${esc(n.x)}<small>${fmt(n.at)}</small></div>`).join("") || `<div class="nt">Chưa có thông báo</div>`;
   bind();
 }
+function renderCalendar(tasks, timestamp) {
+  const today = vnDay(timestamp);
+  const weekday = (new Date(today * DAY).getUTCDay() + 6) % 7;
+  const monday = today - weekday + weekOffset * 7;
+  const days = weekdays.map(() => []);
+  for (const task of tasks) {
+    const index = vnDay(Date.parse(task.due)) - monday;
+    if (index >= 0 && index < days.length) days[index].push(task);
+  }
+  const label = day => dateLabel.format(day * DAY);
+  $("#week-title").textContent = `Tuần ${label(monday)} – ${label(monday + 6)}`;
+  $("#week-days").innerHTML = days.map((items, index) => {
+    items.sort((a, b) => Date.parse(a.due) - Date.parse(b.due));
+    return `<section class="week-day${items.length > 4 ? " busy" : ""}">
+      <h3${monday + index === today ? ' aria-current="date"' : ""}>${weekdays[index]} · ${label(monday + index)}</h3>
+      <div class="day-count">${items.length} task${items.length > 4 ? " · Dồn việc" : ""}</div>
+      ${items.map(t => `<button class="btn week-task${t.st === "done" ? " done" : ""}" data-week-task="${esc(t.id)}">
+        <span class="week-task-title"><span class="brand-dot ${t.b === "bb" ? "bb" : "vetc"}" title="${brandName(t.b)}"></span>${esc(t.t)}</span>
+        <span class="meta" title="${esc(nm(t.a))}">${av(t.a)}${t.st !== "done" && Date.parse(t.due) < timestamp ? dueTag(t) : ""}</span>
+      </button>`).join("")}</section>`;
+  }).join("");
+  return days.reduce((total, items) => total + items.length, 0);
+}
 function card(t, bc) {
   const ai = t.ai && t.st !== "done";
-  return `<div class="card" draggable="true" data-id="${esc(t.id)}" style="--bc:${bc}"><div class="t">${esc(t.t)}</div><div class="meta">${av(t.a)}<span class="pill">${esc(t.ty)}</span>${t.pr === "Cao" ? '<span class="pill hi">Ưu tiên cao</span>' : ""}${dueTag(t)}${t.ai ? `<span class="pill ai">${t.ai.engine === "codex" ? "Codex" : "Claude"}</span>` : ""}${t.rep ? '<span class="pill">↻ lặp lại</span>' : ""}${t.st === "done" ? `<span>✓ ${fmt(t.doneAt)}</span>` : ""}</div>${ai ? `<div class="meta" style="margin-top:5px">${esc(t.ai.step)}</div><div class="prog"><i style="width:${+t.ai.p || 0}%"></i></div>` : ""}</div>`;
+  const items = checklist(t), done = items.filter(item => item.done).length;
+  const progress = items.length ? `<div class="check-progress"><span>☑ ${done}/${items.length}</span><progress aria-label="Tiến độ checklist" value="${done}" max="${items.length}"></progress></div>` : "";
+  return `<div class="card" draggable="true" data-id="${esc(t.id)}" style="--bc:${bc}"><div class="t">${esc(t.t)}</div><div class="meta">${av(t.a)}<span class="pill">${esc(t.ty)}</span>${t.pr === "Cao" ? '<span class="pill hi">Ưu tiên cao</span>' : ""}${dueTag(t)}${t.ai ? `<span class="pill ai">${t.ai.engine === "codex" ? "Codex" : "Claude"}</span>` : ""}${t.rep ? '<span class="pill">↻ lặp lại</span>' : ""}${t.st === "done" ? `<span>✓ ${fmt(t.doneAt)}</span>` : ""}</div>${progress}${ai ? `<div class="meta" style="margin-top:5px">${esc(t.ai.step)}</div><div class="prog"><i style="width:${+t.ai.p || 0}%"></i></div>` : ""}</div>`;
 }
 function bind() {
+  $("#week-days").querySelectorAll("[data-week-task]").forEach(button => {
+    button.onclick = () => openTask(button.dataset.weekTask);
+  });
   document.querySelectorAll(".card").forEach(c => { c.onclick = () => openTask(c.dataset.id); c.ondragstart = e => e.dataTransfer.setData("id", c.dataset.id); });
   document.querySelectorAll(".col").forEach(c => {
     c.ondragover = e => { e.preventDefault(); c.classList.add("drag"); };
@@ -94,6 +200,151 @@ async function notify(x, t, to) {
 function toast(x) { const e = document.createElement("div"); e.className = "toast"; e.innerHTML = `<div class="ic">B</div><div><b>Bonbon Marketing</b><br>${esc(x)}</div>`; $("#toasts").appendChild(e); setTimeout(() => e.remove(), 5000); }
 const H = x => arrayUnion([me, x, now()].join("|"));
 const hist = t => (t.h || []).map(s => typeof s === "string" ? s.split("|") : s);
+const historyHtml = t => hist(t).slice().reverse().map(h =>
+  `<div class="log">${fmt(h[2])} — ${esc(nm(h[0]))} ${esc(h[1])}</div>`).join("");
+const checklist = t => t.todo || [];
+const newItem = x => ({ id: doc(collection(db, "tasks")).id, x, done: false, by: me, at: now() });
+const canEditChecklist = t => t.st !== "done" || !!P[me]?.admin;
+
+async function changeChecklist(taskId, action, item, done) {
+  const actor = me, at = now(), admin = !!P[actor]?.admin;
+  const ref = doc(db, "tasks", taskId);
+  await runTransaction(db, async transaction => {
+    const snapshot = await transaction.get(ref);
+    if (!snapshot.exists()) throw new Error("Task đã bị xoá.");
+    const task = snapshot.data();
+    if (task.st === "done" && !admin) throw new Error("Bạn không có quyền sửa checklist của task Done.");
+    const todo = [...checklist(task)];
+    const patch = { todo };
+    if (action === "add") {
+      todo.push(item);
+    } else {
+      const index = todo.findIndex(entry => entry.id === item);
+      if (index < 0) return;
+      const current = todo[index];
+      if (action === "delete") {
+        if (!admin && current.by !== actor) throw new Error("Chỉ người tạo mục hoặc admin được xoá.");
+        todo.splice(index, 1);
+      } else {
+        if (current.done === done) return;
+        const updated = { ...current, done };
+        if (done) {
+          updated.doneBy = actor;
+          updated.doneAt = at;
+          const summary = Array.from(current.x.replace(/[|\s]+/g, " ")).slice(0, 80).join("");
+          patch.h = arrayUnion([actor, "hoàn thành checklist: " + summary, at].join("|"));
+        } else {
+          delete updated.doneBy;
+          delete updated.doneAt;
+        }
+        todo[index] = updated;
+      }
+    }
+    transaction.update(ref, patch);
+  });
+}
+
+function renderChecklist(t) {
+  const list = $("#check-items"), form = $("#check-add");
+  const editable = canEditChecklist(t);
+  form.hidden = !editable;
+  list.innerHTML = checklist(t).map(item => `<li class="check-item">
+    <label><input type="checkbox" data-check="${esc(item.id)}"${item.done ? " checked" : ""}${editable ? "" : " disabled"}>
+      <span>${esc(item.x)}</span></label>
+    ${editable && (P[me]?.admin || item.by === me) ? `<button class="btn sm" type="button" data-remove-check="${esc(item.id)}" aria-label="Xoá mục ${esc(item.x)}">Xoá</button>` : ""}
+  </li>`).join("") || '<li class="log">Chưa có mục nào.</li>';
+  list.querySelectorAll("[data-check]").forEach(input => {
+    input.onchange = async () => {
+      input.disabled = true;
+      try { await changeChecklist(t.id, "toggle", input.dataset.check, input.checked); }
+      catch (e) { input.checked = !input.checked; toast("Không cập nhật được checklist. " + e.message); }
+      finally { input.disabled = false; }
+    };
+  });
+  list.querySelectorAll("[data-remove-check]").forEach(button => {
+    button.onclick = async () => {
+      button.disabled = true;
+      try { await changeChecklist(t.id, "delete", button.dataset.removeCheck); }
+      catch (e) { toast("Không xoá được mục. " + e.message); }
+      finally { button.disabled = false; }
+    };
+  });
+}
+
+const mentionMembers = Object.entries(P);
+const mentionIds = new Map(mentionMembers.flatMap(([id, person]) => [[id, id], [person.n.toLowerCase(), id]]));
+const mentionPattern = new RegExp(`(^|[^\\p{L}\\p{M}\\p{N}_@])(@(?:${[...mentionIds.keys()].join("|")}))(?![\\p{L}\\p{M}\\p{N}_])`, "giu");
+const commentHtml = x => esc(x).replace(mentionPattern, "$1<strong>$2</strong>");
+
+function bindComment() {
+  const form = $("#comment-form"), input = $("#cmx"), suggestions = $("#mention-list");
+  let start = 0, end = 0, matches = [], selected = 0;
+  function closeSuggestions() {
+    matches = [];
+    suggestions.hidden = true;
+    input.setAttribute("aria-expanded", "false");
+    input.removeAttribute("aria-activedescendant");
+  }
+  function choose(index) {
+    input.setRangeText("@" + matches[index][1].n + " ", start, end, "end");
+    input.focus();
+    closeSuggestions();
+  }
+  function showSuggestions() {
+    end = input.selectionStart;
+    const token = input.value.slice(0, end).match(/(?:^|[^\p{L}\p{M}\p{N}_@])(@[\p{L}\p{M}]*(?: [\p{L}\p{M}]*)?)$/u)?.[1];
+    if (!token || input.selectionEnd !== end) return closeSuggestions();
+    start = end - token.length;
+    const term = fold(token.slice(1));
+    matches = mentionMembers.filter(([id, person]) => id.startsWith(term) || fold(person.n).startsWith(term));
+    if (!matches.length) return closeSuggestions();
+    selected = 0;
+    suggestions.innerHTML = matches.map(([id, person], index) =>
+      `<button id="mention-${id}" class="btn" type="button" role="option" aria-selected="${index === 0}" tabindex="-1">${person.n}</button>`).join("");
+    [...suggestions.children].forEach((button, index) => {
+      button.onpointerdown = event => event.preventDefault();
+      button.onclick = () => choose(index);
+    });
+    suggestions.hidden = false;
+    input.setAttribute("aria-expanded", "true");
+    input.setAttribute("aria-activedescendant", suggestions.children[0].id);
+  }
+  input.oninput = input.onclick = showSuggestions;
+  input.onblur = closeSuggestions;
+  input.onkeydown = event => {
+    if (!matches.length || event.isComposing) return;
+    if (event.key === "Enter") { event.preventDefault(); choose(selected); }
+    if (event.key === "Escape") closeSuggestions();
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      suggestions.children[selected].setAttribute("aria-selected", "false");
+      selected = (selected + (event.key === "ArrowDown" ? 1 : -1) + matches.length) % matches.length;
+      suggestions.children[selected].setAttribute("aria-selected", "true");
+      input.setAttribute("aria-activedescendant", suggestions.children[selected].id);
+    }
+  };
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const send = form.querySelector("button[type=submit]");
+    const draft = input.value, x = draft.trim(), t = T.find(task => task.id === openId);
+    if (!x || !t || send.disabled) return;
+    closeSuggestions();
+    send.disabled = true;
+    const mentions = [...new Set([...x.matchAll(mentionPattern)].map(match => mentionIds.get(match[2].slice(1).toLowerCase())))];
+    try {
+      await save(t, { cm: arrayUnion({ u: me, x, at: now(), mentions }) });
+      if (input.value === draft) input.value = "";
+      const message = mentions.length
+        ? `${P[me].n} nhắc bạn ở "${t.t}": ${Array.from(x).slice(0, 80).join("")}`
+        : `${P[me].n} bình luận ở "${t.t}"`;
+      try { await notify(message, t, mentions.length ? mentions : ["nam", "ta", "pa", t.a]); }
+      catch { toast("Đã lưu bình luận. Không gửi được thông báo."); }
+    } catch { /* save() hiển thị lỗi. */ }
+    finally { send.disabled = false; }
+  };
+}
+const commentList = t => (t.cm || []).map(c =>
+  `<div class="cm">${av(c.u)} <b>${esc(nm(c.u))}</b>: ${commentHtml(c.x)} <span class="log">${fmt(c.at)}</span></div>`).join("");
 async function save(t, patch, x) { try { await updateDoc(doc(db, "tasks", t.id), x ? { ...patch, h: H(x) } : patch); } catch (e) { toast("Không lưu được: " + (e.code === "permission-denied" ? "bạn không có quyền làm việc này" : e.code)); throw e; } }
 
 async function move(id, st) {
@@ -107,8 +358,17 @@ async function move(id, st) {
 }
 
 function openTask(id, refresh) {
-  const t = T.find(x => x.id === id); if (!t) { openId = null; return; }
-  if (refresh && ($("#dlg").querySelector("textarea:focus,input:focus") || $('#dlg [data-fix-field="fixbox"]')?.style.display === "block" || $("#rbox")?.style.display === "block")) return;
+  const t = T.find(x => x.id === id);
+  if (!t) { if (refresh) closeDlg(); return; }
+  const commentDraft = refresh ? $("#cmx")?.value : "";
+  const checkDraft = refresh ? $("#check-text")?.value : "";
+  if (refresh && ($("#dlg").querySelector("textarea:focus,input:focus,#check-add button:disabled,#comment-form button[type=submit]:disabled") ||
+    $('#dlg [data-fix-field="fixbox"]')?.style.display === "block" || $("#rbox")?.style.display === "block")) {
+    renderChecklist(t);
+    $("#comment-list").innerHTML = commentList(t);
+    $("#task-history").innerHTML = historyHtml(t);
+    return;
+  }
   openId = id; N.filter(n => n.t === id).forEach(n => readN(n.id));
   const adm = P[me].admin, lb = COLS.find(c => c[0] === t.st)?.[1] || "—", link = safeUrl(t.link), cap = safeUrl(t.capcut), kv = "";
   const run = t.aiRun?.status;
@@ -128,11 +388,35 @@ function openTask(id, refresh) {
   <span class="sp"></span><button class="btn" data-a="close">Đóng</button></div>
  ${P[me].ai ? `<div id="rbox" style="display:none;background:#efe4c8;border-radius:8px;padding:10px;margin-bottom:8px"><b style="font-size:13px">Prompt gửi AI (chỉ Quốc Nam thấy) — Tự động chọn Claude hoặc Codex</b><textarea id="rx" style="min-height:110px">${esc(t.t + "\n" + (t.desc || "") + (t.link ? "\nLink: " + t.link : "") + "\n" + (t.cm || []).filter(c => c.x.startsWith("Yêu cầu sửa")).map(c => "- " + nm(c.u) + ": " + c.x).join("\n"))}</textarea><div class="acts" style="margin:6px 0 0"><button class="btn ai sm" data-a="rerunok">Chạy</button></div></div>` : ""}
  <div data-fix-field="fixbox" style="display:none;background:#fff3d6;border-radius:8px;padding:10px;margin-bottom:8px"><b style="font-size:13px">Cần sửa gì?</b><textarea data-fix-field="fixx" placeholder="Headline to hơn, đổi ảnh nền sáng hơn"></textarea><div data-fix-field="fixe" style="color:#c0392b;font-size:12px"></div><div class="acts" style="margin:6px 0 0"><button class="btn pri sm" data-a="fixok">Gửi yêu cầu sửa</button></div></div>
- <div class="sec"><h4>Bình luận</h4>${(t.cm || []).map(c => `<div class="cm">${av(c.u)} <b>${esc(nm(c.u))}</b>: ${esc(c.x)} <span class="log">${fmt(c.at)}</span></div>`).join("")}
-  <div style="display:flex;gap:6px;margin-top:6px"><input id="cmx" placeholder="Viết bình luận"><button class="btn sm" data-a="cm">Gửi</button></div></div>
- <div class="sec"><h4>Lịch sử</h4>${hist(t).slice().reverse().map(h => `<div class="log">${fmt(h[2])} — ${esc(nm(h[0]))} ${esc(h[1])}</div>`).join("")}</div>`;
+ <section class="sec"><h4>Checklist</h4><ul id="check-items" class="check-items"></ul>
+  <form id="check-add" class="task-inline-form"><input id="check-text" aria-label="Mục checklist mới" placeholder="Thêm mục checklist"><button class="btn sm" type="submit">Thêm</button></form>
+ </section>
+ <section class="sec"><h4>Bình luận</h4><div id="comment-list">${commentList(t)}</div>
+  <form id="comment-form" class="task-inline-form">
+   <div class="comment-entry"><input id="cmx" aria-label="Viết bình luận" placeholder="Viết bình luận" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="mention-list">
+   <div id="mention-list" role="listbox" aria-label="Gắn thành viên" hidden></div></div>
+   <button class="btn sm" type="submit">Gửi</button>
+  </form>
+ </section>
+ <div class="sec"><h4>Lịch sử</h4><div id="task-history">${historyHtml(t)}</div></div>`;
   $("#ov").classList.add("on");
   $("#dlg").querySelectorAll("[data-a]").forEach(b => b.onclick = () => act(t, b.dataset.a).catch(() => {}));
+  $("#cmx").value = commentDraft || "";
+  bindComment();
+  const form = $("#check-add"), input = $("#check-text"), button = form.querySelector("button");
+  input.value = checkDraft || "";
+  renderChecklist(t);
+  form.onsubmit = async event => {
+    event.preventDefault();
+    const draft = input.value, x = draft.trim();
+    if (!x || button.disabled) return;
+    button.disabled = true;
+    try {
+      await changeChecklist(t.id, "add", newItem(x));
+      if (input.value === draft) input.value = "";
+    } catch (e) { toast("Không thêm được mục. " + e.message); }
+    finally { button.disabled = false; }
+  };
 }
 function closeDlg() { openId = null; $("#ov").classList.remove("on"); }
 
@@ -164,7 +448,6 @@ async function act(t, a, root = $("#dlg")) {
     toast("Đã xếp hàng. Claude trên Mac sẽ nhận việc ở lần kiểm tra tới."); return;
   }
   if (a === "del") { if (!confirmBox(t)) return; return; }
-  if (a === "cm") { const x = $("#cmx").value.trim(); if (!x) return; await save(t, { cm: arrayUnion({ u: me, x, at: now() }) }); notify(`${P[me].n} bình luận ở "${t.t}"`, t, ["nam", "ta", "pa", t.a]); return; }
 }
 function confirmBox(t) {
   const box = document.createElement("div");
@@ -190,6 +473,7 @@ export function newTask() {
  <label>Loại việc</label><select id="f_y">${TYPES.map(x => `<option>${x}</option>`).join("")}</select>
  <label>Lặp lại</label><select id="f_r"><option value="">Không</option><option>Hằng ngày</option><option>Hằng tuần (thứ Hai)</option><option>Hằng tháng</option></select>
  <label>Mô tả</label><textarea id="f_x" placeholder="Mục tiêu, đối tượng, kênh, yêu cầu"></textarea>
+ <label for="f_check">Checklist (mỗi dòng một mục)</label><textarea id="f_check"></textarea>
  <label>Link tham khảo</label><input id="f_l" placeholder="https://drive.google.com/..."></div>
  <div id="f_e" style="color:#c0392b;font-size:13px"></div>
  <div class="acts"><button class="btn pri" id="f_ok">Tạo task</button><button class="btn" id="f_c">Huỷ</button></div>`;
@@ -197,13 +481,16 @@ export function newTask() {
   $("#f_ok").onclick = async () => {
     const tt = $("#f_t").value.trim(); if (!tt) { $("#f_e").textContent = "Nhập tên task trước"; return; }
     const l = $("#f_l").value.trim(); if (l && !safeUrl(l)) { $("#f_e").textContent = "Link phải dùng http:// hoặc https://"; return; }
-    const t = { b: $("#f_b").value, t: tt, ty: $("#f_y").value, a: $("#f_a").value, by: me, due: new Date($("#f_d").value).toISOString(), pr: $("#f_p").value, st: "todo", rep: $("#f_r").value, desc: $("#f_x").value, link: l, cm: [], h: [[me, "tạo task", now()].join("|")], at: now() };
+    const due = new Date($("#f_d").value);
+    if (!Number.isFinite(due.getTime())) { $("#f_e").textContent = "Chọn hạn chót"; return; }
+    const todo = $("#f_check").value.split(/\r?\n/).map(line => line.trim()).filter(Boolean).map(newItem);
+    const t = { b: $("#f_b").value, t: tt, ty: $("#f_y").value, a: $("#f_a").value, by: me, due: due.toISOString(), pr: $("#f_p").value, st: "todo", rep: $("#f_r").value, desc: $("#f_x").value, link: l, todo, cm: [], h: [[me, "tạo task", now()].join("|")], at: now() };
     try { const r = await addDoc(collection(db, "tasks"), t); brand = t.b; render(); closeDlg(); if (t.a !== me) notify(`${P[me].n} giao cho ${P[t.a].n}: "${t.t}"`, { id: r.id, ...t }, [t.a]); }
     catch (e) { $("#f_e").textContent = "Không tạo được: " + e.code; }
   };
 }
 document.querySelectorAll(".tab").forEach(e => e.onclick = () => { brand = e.dataset.b; render(); });
-$("#mine").onchange = render; $("#bNew").onclick = newTask;
+$("#mine").onchange = updateFilters; $("#bNew").onclick = newTask;
 $("#bBell").onclick = () => $("#panel").classList.toggle("on");
 $("#ov").onclick = e => { if (e.target.id === "ov") closeDlg(); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
@@ -219,6 +506,8 @@ function selectView(next) {
   }
   if (next === "review") renderReview();
   if (next === "office") openOffice();
+  $("#task-tools").hidden = next !== "board" && next !== "calendar";
+  if (next === "board" || next === "calendar") render();
 }
 viewButtons.forEach(button => { button.onclick = () => selectView(button.dataset.view); });
 
@@ -287,7 +576,7 @@ function renderReview() {
     ${capcut ? `<section class="sec"><h4>Video</h4><a href="${esc(capcut)}" target="_blank" rel="noopener noreferrer">Mở bản dựng trên CapCut</a></section>` : ""}
     <section class="sec"><h4>Mô tả</h4><p class="review-copy">${esc(task.desc) || "Chưa có mô tả."}</p></section>
     <section class="sec"><h4>Bình luận</h4>${(task.cm || []).map(c =>
-      `<div class="cm"><b>${esc(nm(c.u))}</b> <span class="log">${fmt(c.at)}</span><p class="review-copy">${esc(c.x)}</p></div>`).join("") || '<p class="review-muted">Chưa có bình luận.</p>'}</section>
+      `<div class="cm"><b>${esc(nm(c.u))}</b> <span class="log">${fmt(c.at)}</span><p class="review-copy">${commentHtml(c.x)}</p></div>`).join("") || '<p class="review-muted">Chưa có bình luận.</p>'}</section>
     ${P[me]?.admin ? `<div class="acts"><button class="btn ok" data-a="approve">Duyệt</button><button class="btn" data-a="fix">Yêu cầu sửa</button></div>
     <div data-fix-field="fixbox" class="fixbox" style="display:none">
      <label for="review-fix">Cần sửa gì?</label>
@@ -375,6 +664,7 @@ onAuthStateChanged(auth, u => {
   $("#login").classList.toggle("hide", !!me); $("#app").classList.toggle("hide", !me);
   T = []; N = []; rooms = {}; questions = []; questionsError = false; questionsLoaded = false;
   firstN = true; reviewId = null; showAnswered = false;
+  weekOffset = 0;
   answerDrafts.clear(); pendingAnswers.clear();
   $("#panel").classList.remove("on");
   closeDlg();
