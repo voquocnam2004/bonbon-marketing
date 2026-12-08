@@ -28,6 +28,7 @@ export async function initVillage({ onReview }) {
  const cam=new T.PerspectiveCamera(32,1,1,700);const HOME=new T.Vector3(34,62,22);cam.position.copy(HOME);
  const ctl=new T.OrbitControls(cam,r.domElement);
  if(ctl){ctl.enableDamping=true;ctl.maxPolarAngle=1.22;ctl.minDistance=10;ctl.maxDistance=260;ctl.autoRotate=false;ctl.autoRotateSpeed=.3;ctl.enablePan=true;ctl.screenSpacePanning=false;ctl.panSpeed=1.2;ctl.mouseButtons={LEFT:T.MOUSE.PAN,MIDDLE:T.MOUSE.DOLLY,RIGHT:T.MOUSE.ROTATE};ctl.touches={ONE:T.TOUCH.PAN,TWO:T.TOUCH.DOLLY_ROTATE};if(ctl.listenToKeyEvents)ctl.listenToKeyEvents(window);ctl.keyPanSpeed=20;ctl.target.set(2,0,-30);}
+ if(innerWidth<740){const off=cam.position.clone().sub(new T.Vector3(2,0,-30)).multiplyScalar(1.45);cam.position.copy(new T.Vector3(2,0,-30).add(off));}
  const hemi=new T.HemisphereLight(0xfffaf0,0xd9c27a,.5);sc.fog=new T.Fog(0xbfe6f2,150,320);sc.add(hemi);
  const sun=new T.DirectionalLight(0xfff0d8,.9);sun.position.set(-40,60,35);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0005;
  Object.assign(sun.shadow.camera,{left:-95,right:95,top:95,bottom:-95,far:260});sun.shadow.mapSize.set(4096,4096);sc.add(sun);
@@ -349,7 +350,7 @@ export async function initVillage({ onReview }) {
  }
  const v=new T.Vector3();
  function place(d,pos,y){const W=box.clientWidth,H=box.clientHeight;v.copy(pos);v.y=y;v.project(cam);const vis=v.z<1&&Math.abs(v.x)<1.05&&Math.abs(v.y)<1.05;d.style.display=vis&&d.textContent?"":"none";d.style.left=((v.x+1)/2*W)+"px";d.style.top=((1-v.y)/2*H)+"px";}
- const size=()=>{const W=box.clientWidth,H=box.clientHeight;if(!W||!H)return;r.setPixelRatio(Math.min(devicePixelRatio,2,Math.sqrt(4e6/(W*H))));r.setSize(W,H,false);cam.aspect=W/H;cam.updateProjectionMatrix();};
+ const size=()=>{const W=box.clientWidth,H=box.clientHeight;if(!W||!H)return;r.setPixelRatio(Math.min(devicePixelRatio,2,Math.sqrt(4e6/(W*H))));r.setSize(W,H,false);cam.aspect=W/H;cam.fov=W/H<1?Math.min(58,32/Math.max(W/H,.55)):32;cam.updateProjectionMatrix();};
  new ResizeObserver(() => {
   size();
   if (still && box.getClientRects().length) step();

@@ -187,3 +187,14 @@ button, .btn { -webkit-appearance: none; appearance: none; color: var(--ink); fo
 }
 
 .scene.full{position:fixed;inset:0;height:100dvh;min-height:0;z-index:60;border-radius:0}
+
+@media (max-width: 740px) {
+  #view-office .scene:not(.full) { height: var(--scene-h, calc(100dvh - 200px)); }
+  .tb .btn, .tb .chip { min-height: 30px; padding: 0 9px; font-size: 12.5px; border-width: 1px; }
+  .tb { gap: 5px; }
+  .leg { gap: 5px; }
+  .lanb { min-height: 32px; padding: 2px 8px 2px 4px; border-width: 1px; box-shadow: none; }
+  .lanb .drum { width: 18px; height: 18px; }
+  .lanb .lt1 { font-size: 10.5px; letter-spacing: .02em; }
+  .lbl.hall { font-size: 10.5px; padding: 3px 6px; }
+}

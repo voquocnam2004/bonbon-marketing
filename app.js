@@ -554,7 +554,14 @@ function syncVillage() {
   village?.sync(rooms, T, count);
 }
 
+function fitScene() {
+  const s = $("#scene"); if (!s || s.classList.contains("full")) return;
+  const top = s.getBoundingClientRect().top + window.scrollY;
+  document.documentElement.style.setProperty("--scene-h", Math.max(380, window.innerHeight - top) + "px");
+}
+addEventListener("resize", fitScene); addEventListener("orientationchange", () => setTimeout(fitScene, 300));
 function openOffice() {
+  requestAnimationFrame(fitScene);
   if (villageLoading) return;
   const scene = $("#scene");
   scene.classList.add("loading");
