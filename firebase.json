@@ -1,2 +1,23 @@
-{ "hosting": { "public": ".", "ignore": ["firebase.json", ".firebaserc", "deploy.sh", "**/.*"],
-  "headers": [{ "source": "**/*.@(js|css|html)", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }] } }
+{
+ "hosting": {
+  "public": ".",
+  "ignore": [
+   "**/.*",
+   "firebase.json",
+   ".firebaserc",
+   "deploy.sh",
+   "functions/**"
+  ],
+  "headers": [
+   {
+    "source": "**/*.@(js|css|html)",
+    "headers": [
+     {
+      "key": "Cache-Control",
+      "value": "no-cache"
+     }
+    ]
+   }
+  ]
+ }
+}

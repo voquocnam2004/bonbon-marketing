@@ -1,8 +1,8 @@
 if (location.hostname.endsWith("github.io")) location.replace("https://bonbon-marketing-651e0.web.app/" + location.search + location.hash);
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy, limit, arrayUnion, runTransaction, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { firebaseConfig } from "./firebase-config.js";
+import { getFirestore, collection, doc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy, limit, arrayUnion, runTransaction, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { firebaseConfig, vapidKey, pushUrl } from "./firebase-config.js";
 
 const fb = initializeApp(firebaseConfig), auth = getAuth(fb), db = getFirestore(fb);
 const P = {
@@ -117,9 +117,19 @@ function sysNotify(x) {
   try { if ("Notification" in window && Notification.permission === "granted" && document.hidden) new Notification("Bonbon Marketing", { body: x, icon: "icon-192.png" }); } catch (e) {}
 }
 $("#bPush").onclick = async () => {
-  if (!("Notification" in window)) { toast("Trình duyệt này không hỗ trợ thông báo. Trên iPhone, hãy thêm app vào Màn hình chính trước."); return; }
+  if (!("Notification" in window) || !("serviceWorker" in navigator)) { toast("Thiết bị này chưa nhận được thông báo. Trên iPhone: mở app từ biểu tượng trên Màn hình chính (iOS 16.4 trở lên)."); return; }
   const r = await Notification.requestPermission();
-  toast(r === "granted" ? "Đã bật thông báo trên thiết bị này" : "Thông báo chưa được cho phép");
+  if (r !== "granted") { toast("Thông báo chưa được cho phép. Bật lại trong Cài đặt → Thông báo."); return; }
+  try {
+    if (!vapidKey) throw new Error("thiếu khóa VAPID");
+    const { getMessaging, getToken, isSupported } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js");
+    if (!(await isSupported())) throw new Error("trình duyệt không hỗ trợ");
+    const reg = await navigator.serviceWorker.register("sw.js");
+    await navigator.serviceWorker.ready;
+    const token = await getToken(getMessaging(fb), { vapidKey, serviceWorkerRegistration: reg });
+    await setDoc(doc(db, "tokens", auth.currentUser.uid), { who: me, list: arrayUnion(token), at: now(), ua: navigator.userAgent.slice(0, 120) }, { merge: true });
+    toast("Đã bật thông báo trên thiết bị này. Kể cả khi tắt app vẫn nhận được (Mac cần đang bật).");
+  } catch (e) { toast("Bật thông báo đẩy chưa được: " + (e.message || e.code)); }
 };
 
 function dueTag(t) {
@@ -196,7 +206,8 @@ function readN(id) { const n = N.find(x => x.id === id); if (n && !n.r?.includes
 async function notify(x, t, to) {
   to = [...new Set(to)].filter(u => u !== me);
   if (!to.length) return;
-  await addDoc(collection(db, "notifications"), { x, t: t.id, at: now(), from: me, to, r: [] });
+  const ref = await addDoc(collection(db, "notifications"), { x, t: t.id, at: now(), from: me, to, r: [] });
+  if (pushUrl) fetch(pushUrl, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: ref.id }), keepalive: true }).catch(() => {});
 }
 function toast(x) { const e = document.createElement("div"); e.className = "toast"; e.innerHTML = `<div class="ic">B</div><div><b>Bonbon Marketing</b><br>${esc(x)}</div>`; $("#toasts").appendChild(e); setTimeout(() => e.remove(), 5000); }
 const H = x => arrayUnion([me, x, now()].join("|"));
