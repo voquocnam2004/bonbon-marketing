@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy, limit, arrayUnion, runTransaction, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
 
@@ -33,8 +33,9 @@ const pendingAnswers = new Set();
 
 $("#bLogin").onclick = async () => {
   $("#lerr").textContent = "";
-  try { await signInWithPopup(auth, new GoogleAuthProvider()); } catch (e) { $("#lerr").textContent = "Không đăng nhập được: " + e.code; }
+  try { const pv = new GoogleAuthProvider(); if (navigator.standalone || matchMedia("(display-mode: standalone)").matches) await signInWithRedirect(auth, pv); else await signInWithPopup(auth, pv); } catch (e) { $("#lerr").textContent = "Không đăng nhập được: " + e.code; }
 };
+getRedirectResult(auth).catch(e => { $("#lerr").textContent = "Không đăng nhập được: " + e.code; });
 $("#bOut").onclick = () => signOut(auth);
 
 let unsub = [];
