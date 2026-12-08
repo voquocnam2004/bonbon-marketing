@@ -304,10 +304,11 @@ export async function initVillage({ onReview }) {
  $("tb-rot").addEventListener("click",e=>{if(!ctl)return;ctl.autoRotate=!ctl.autoRotate;e.target.textContent=ctl.autoRotate?"Dừng xoay":"Tự xoay";});
  $("tb-all").addEventListener("click",()=>{flyTo(new T.Vector3(70,150,110),new T.Vector3(0,0,-4));selectedHouse=null;$("pan").hidden=true;});
  let night=false;$("tb-night").addEventListener("click",e=>{night=!night;box.classList.toggle("night",night);e.target.textContent=night?"Sáng":"Tối";hemi.intensity=night?.25:.55;sun.intensity=night?.2:.9;lampMat.emissive.setHex(night?0xfff0b0:0);if(still)requestDraw();});
- $("tb-fs").addEventListener("click",async()=>{try{document.fullscreenElement?await document.exitFullscreen():await box.requestFullscreen();}catch{$("tb-fs").disabled=true;$("tb-fs").textContent="Không hỗ trợ";}});
- document.addEventListener("fullscreenchange",()=>{$("tb-fs").textContent=document.fullscreenElement?"Thoát toàn màn hình":"Toàn màn hình";size();});
+ const setFull=on=>{box.classList.toggle("full",on);document.body.style.overflow=on?"hidden":"";$("tb-fs").textContent=on?"Thoát toàn màn hình":"Toàn màn hình";requestAnimationFrame(size);};
+ $("tb-fs").addEventListener("click",()=>setFull(!box.classList.contains("full")));
+ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&box.classList.contains("full"))setFull(false);});
  async function openReview() {
-  if (document.fullscreenElement === box) await document.exitFullscreen();
+  if (box.classList.contains("full")) { box.classList.remove("full"); document.body.style.overflow = ""; }
   onReview();
  }
  // bấm vào nhà

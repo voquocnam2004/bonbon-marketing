@@ -536,7 +536,7 @@ function openOffice() {
     .finally(() => scene.classList.remove("loading"));
 }
 async function leaveSceneFullscreen() {
-  if (document.fullscreenElement === $("#scene")) await document.exitFullscreen();
+  const s = $("#scene"); if (s.classList.contains("full")) $("#tb-fs").click();
 }
 $("#tb-new").onclick = async () => { await leaveSceneFullscreen(); newTask(); };
 $("#ch-wait").onclick = async () => { await leaveSceneFullscreen(); selectView("review"); };

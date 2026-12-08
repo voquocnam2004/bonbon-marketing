@@ -126,7 +126,6 @@ button, .btn { -webkit-appearance: none; appearance: none; color: var(--ink); fo
   .tbr { gap: 5px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .tbr::-webkit-scrollbar { display: none; }
   .tb .btn, .tb .chip { min-height: 32px; padding: 0 10px; font-size: 13px; white-space: nowrap; flex: none; }
-  #tb-fs { display: none; }                 /* iPhone không hỗ trợ toàn màn hình cho phần tử */
   .lbl { font-size: 11px; padding: 3px 6px 4px; }
   .lbl.quiet { display: none; }             /* phòng đang rảnh: ẩn nhãn cho đỡ rối */
   .lbl.hall { font-size: 11px; }
@@ -186,3 +185,5 @@ button, .btn { -webkit-appearance: none; appearance: none; color: var(--ink); fo
  .week-days { grid-template-columns: minmax(0, 1fr); padding-left: 10px; padding-right: 10px; }
  .week-task { padding: 8px; }
 }
+
+.scene.full{position:fixed;inset:0;height:100dvh;min-height:0;z-index:60;border-radius:0}
