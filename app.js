@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy, limit, arrayUnion, runTransaction } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy, limit, arrayUnion, runTransaction, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
 
 const fb = initializeApp(firebaseConfig), auth = getAuth(fb), db = getFirestore(fb);
@@ -109,7 +109,7 @@ function openTask(id, refresh) {
   const t = T.find(x => x.id === id); if (!t) { openId = null; return; }
   if (refresh && ($("#dlg").querySelector("textarea:focus,input:focus") || $('#dlg [data-fix-field="fixbox"]')?.style.display === "block" || $("#rbox")?.style.display === "block")) return;
   openId = id; N.filter(n => n.t === id).forEach(n => readN(n.id));
-  const adm = P[me].admin, lb = COLS.find(c => c[0] === t.st)?.[1] || "—", link = safeUrl(t.link), cap = safeUrl(t.capcut), kv = safeUrl(t.ai?.kvUrl);
+  const adm = P[me].admin, lb = COLS.find(c => c[0] === t.st)?.[1] || "—", link = safeUrl(t.link), cap = safeUrl(t.capcut), kv = "";
   const run = t.aiRun?.status;
   $("#dlg").innerHTML = `<h2>${esc(t.t)}</h2>
  <div class="meta" style="margin-bottom:10px">${av(t.a)} ${esc(nm(t.a))} · <span class="pill">${brandName(t.b)}</span><span class="pill">${esc(t.ty)}</span><span class="pill">${lb}</span>${dueTag(t)}${t.rep ? `<span class="pill">↻ ${esc(t.rep)}</span>` : ""}</div>
@@ -278,7 +278,7 @@ function renderReview() {
     root.innerHTML = '<p class="review-muted">Chọn một task để xem chi tiết.</p>';
     return;
   }
-  const kv = safeUrl(task.ai?.kvUrl), capcut = safeUrl(task.capcut);
+  const kv = "", capcut = safeUrl(task.capcut);
   root.dataset.task = task.id;
   root.innerHTML = `<h2>${esc(task.t)}</h2><span class="pill">${brandName(task.b)}</span>
     ${kv ? `<img class="preview" src="${esc(kv)}" alt="KV chờ duyệt">` : ""}
@@ -403,3 +403,5 @@ onAuthStateChanged(auth, u => {
     renderQuestions();
   }, () => { questionsError = true; renderQuestions(); }));
 });
+
+import("./files.js").then(m => m.initFiles({ db, getMe: () => me, getOpenId: () => openId, getTasks: () => T, toast, notify, isAdmin: () => !!P[me]?.admin }));
