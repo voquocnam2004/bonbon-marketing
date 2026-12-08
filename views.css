@@ -198,3 +198,5 @@ button, .btn { -webkit-appearance: none; appearance: none; color: var(--ink); fo
   .lanb .lt1 { font-size: 10.5px; letter-spacing: .02em; }
   .lbl.hall { font-size: 10.5px; padding: 3px 6px; }
 }
+
+@media (max-width: 740px) { #tb-fs { display: none; } }
