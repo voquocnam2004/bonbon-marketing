@@ -200,3 +200,8 @@ button, .btn { -webkit-appearance: none; appearance: none; color: var(--ink); fo
 }
 
 @media (max-width: 740px) { #tb-fs { display: none; } }
+@media (max-width: 740px) {
+  .leg { flex-wrap: wrap !important; overflow: visible !important; transform: none !important; }
+  .lan { position: static !important; }
+  .lanm { position: absolute !important; left: 0 !important; right: 0 !important; top: auto !important; bottom: calc(100% + 8px) !important; max-height: 50dvh; overflow-y: auto; z-index: 30; transform: none !important; }
+}
