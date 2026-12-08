@@ -3,6 +3,10 @@ import { collection, doc, setDoc, getDocs, deleteDoc, query, where, writeBatch }
 
 const MAX = 10 * 1024 * 1024, PART = 600 * 1024;
 const OK_MIME = ["image/jpeg", "image/png", "image/webp"];
+const IMG = m => OK_MIME.includes(m);
+const EXT_MIME = { ttf: "font/ttf", otf: "font/otf", woff: "font/woff", woff2: "font/woff2", pdf: "application/pdf", zip: "application/zip", ai: "application/postscript", psd: "image/vnd.adobe.photoshop", mp4: "video/mp4", mov: "video/quicktime", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" };
+const ALL_MIME = OK_MIME.concat(Object.values(EXT_MIME));
+const mimeOf = f => IMG(f.type) ? f.type : EXT_MIME[(f.name.split(".").pop() || "").toLowerCase()] || null;
 const urlCache = new Map();
 let ctx;
 
@@ -18,16 +22,16 @@ async function fileUrl(f) {
   if (urlCache.has(f.id)) return urlCache.get(f.id);
   const s = await getDocs(collection(ctx.db, "files", f.id, "parts"));
   const parts = s.docs.sort((a, b) => +a.id - +b.id).map(d => unb64(d.data().d));
-  if (parts.length !== f.parts || !OK_MIME.includes(f.mime)) throw new Error("ảnh bị thiếu phần");
+  if (parts.length !== f.parts || !ALL_MIME.includes(f.mime)) throw new Error("ảnh bị thiếu phần");
   const url = URL.createObjectURL(new Blob(parts, { type: f.mime }));
   urlCache.set(f.id, url); return url;
 }
 async function upload(taskId, file) {
-  if (!OK_MIME.includes(file.type)) throw new Error("Chỉ nhận JPG, PNG hoặc WebP");
+  const mime = mimeOf(file); if (!mime) throw new Error("Chưa hỗ trợ loại file này: " + file.name);
   if (file.size > MAX) throw new Error("Ảnh quá 10 MB");
   const buf = await file.arrayBuffer(), n = Math.ceil(buf.byteLength / PART);
   const ref = doc(collection(ctx.db, "files"));
-  const meta = { task: taskId, name: file.name.slice(0, 120), mime: file.type, size: file.size, parts: n, by: ctx.getMe(), at: new Date().toISOString(), done: false };
+  const meta = { task: taskId, name: file.name.slice(0, 120), mime, size: file.size, parts: n, by: ctx.getMe(), at: new Date().toISOString(), done: false };
   await setDoc(ref, meta);
   for (let i = 0; i < n; i++) await setDoc(doc(ctx.db, "files", ref.id, "parts", String(i)), { d: b64(buf.slice(i * PART, (i + 1) * PART)) });
   await setDoc(ref, { ...meta, done: true });
@@ -43,12 +47,14 @@ async function fill(box, taskId) {
   grid.textContent = "Đang tải ảnh…";
   let files;
   try { files = await listFiles(taskId); } catch (e) { grid.textContent = "Không tải được danh sách ảnh."; return; }
-  grid.textContent = files.length ? "" : "Chưa có ảnh.";
+  grid.textContent = files.length ? "" : "Chưa có ảnh hay file.";
   for (const f of files) {
     const card = document.createElement("figure");
     card.style.cssText = "margin:0 0 10px";
-    const img = document.createElement("img");
-    img.alt = f.name; img.style.cssText = "width:100%;max-height:560px;object-fit:contain;border-radius:8px;background:#efe4c8;cursor:zoom-in";
+    const isImg = IMG(f.mime);
+    const img = document.createElement(isImg ? "img" : "div");
+    if (!isImg) { img.textContent = "📎 " + f.name; img.className = "cm"; }
+    if (isImg) img.alt = f.name; if (isImg) img.style.cssText = "width:100%;max-height:560px;object-fit:contain;border-radius:8px;background:#efe4c8;cursor:zoom-in";
     const cap = document.createElement("figcaption"); cap.className = "log";
     cap.textContent = `${f.name} · ${kb(f.size)} · ${f.by === "claude" ? "Claude" : f.by}`;
     const dl = document.createElement("a"); dl.textContent = " · Tải bản gốc"; dl.download = f.name;
@@ -59,7 +65,7 @@ async function fill(box, taskId) {
       cap.append(del);
     }
     card.append(img, cap); grid.append(card);
-    fileUrl(f).then(u => { img.src = u; dl.href = u; img.onclick = () => window.open(u, "_blank"); }).catch(() => { img.remove(); cap.prepend("⚠ Không mở được ảnh. "); });
+    fileUrl(f).then(u => { if (isImg) img.src = u; dl.href = u; if (isImg) img.onclick = () => window.open(u, "_blank"); }).catch(() => { img.remove(); cap.prepend("⚠ Không mở được ảnh. "); });
   }
 }
 
@@ -67,8 +73,8 @@ function attach(host, taskId) {
   if (!host || !taskId || host.querySelector(".fbox")) return;
   const box = document.createElement("section");
   box.className = "sec fbox";
-  box.innerHTML = `<h4>Ảnh</h4><div class="fgrid"></div>
-    <label class="btn sm" style="display:inline-block;margin-top:6px">Tải ảnh lên<input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden></label>
+  box.innerHTML = `<h4>Ảnh và file</h4><div class="fgrid"></div>
+    <label class="btn sm" style="display:inline-block;margin-top:6px">Tải ảnh / file lên<input type="file" multiple hidden></label>
     <span class="fmsg log"></span>`;
   const anchor = host.querySelector(".acts") || host.querySelector("h2");
   anchor ? anchor.before(box) : host.append(box);
