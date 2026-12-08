@@ -370,6 +370,7 @@ onAuthStateChanged(auth, u => {
   unsub.forEach(f => f()); unsub = [];
   me = u ? byEmail(u.email) : null;
   if (u && !me) { $("#lerr").textContent = `Tài khoản ${u.email} chưa được duyệt vào app.`; signOut(auth); }
+  $("#boot")?.remove();
   $("#login").classList.toggle("hide", !!me); $("#app").classList.toggle("hide", !me);
   T = []; N = []; rooms = {}; questions = []; questionsError = false; questionsLoaded = false;
   firstN = true; reviewId = null; showAnswered = false;
