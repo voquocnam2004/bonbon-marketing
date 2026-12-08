@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bonbon Marketing</title>
+<meta name="theme-color" content="#1E7443"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bonbon Marketing">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--paper:#f6efdd;--paper2:#efe4c8;--ink:#2b2420;--mute:#7a6c5d;--line:#d9c9a3;--son:#c0392b;--green:#32C864;--dgreen:#1E7443;--gold:#d9a521;--blue:#2f5d8a;--card:#fffaf0}
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--paper);color:var(--ink);font-size:14px}
+header{display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--card);border-bottom:2px solid var(--line);position:sticky;top:0;z-index:5;flex-wrap:wrap}
+.logo{font-weight:700;color:var(--dgreen);font-size:17px}.logo small{color:var(--mute);font-weight:400;font-size:12px;margin-left:6px}
+.sp{flex:1}button,select,input,textarea{font:inherit}
+.btn{border:1.5px solid var(--ink);background:var(--card);border-radius:8px;padding:6px 12px;cursor:pointer}
+.btn.pri{background:var(--son);color:#fff;border-color:var(--son)}.btn.ok{background:var(--dgreen);color:#fff;border-color:var(--dgreen)}
+.btn.ai{background:#2b2420;color:#f6efdd}.btn.sm{padding:3px 9px;font-size:12px}
+.role{display:flex;align-items:center;gap:6px;background:var(--paper2);border-radius:20px;padding:3px 10px;font-size:13px}
+.bell{position:relative;font-size:20px;background:none;border:0;cursor:pointer}.bell b{position:absolute;top:-4px;right:-8px;background:var(--son);color:#fff;border-radius:10px;font-size:11px;padding:0 5px}
+nav{display:flex;gap:6px;padding:10px 16px;flex-wrap:wrap;align-items:center}
+.tab{padding:7px 14px;border-radius:8px 8px 0 0;border:1.5px solid var(--line);border-bottom:3px solid transparent;background:var(--paper2);cursor:pointer}
+.tab.on{background:var(--card);border-bottom-color:var(--son);font-weight:600}
+.tab.vetc.on{border-bottom-color:var(--blue)}.tab.bb.on{border-bottom-color:var(--green)}
+label.chk{display:flex;gap:5px;align-items:center;font-size:13px;margin-left:8px}
+.board{display:grid;grid-template-columns:repeat(5,minmax(220px,1fr));gap:12px;padding:0 16px 30px;overflow-x:auto}
+.col{background:var(--paper2);border-radius:10px;border-top:5px solid var(--c);padding:8px;min-height:300px}
+.col h3{margin:2px 4px 8px;font-size:14px;display:flex;justify-content:space-between}.col h3 span{color:var(--mute);font-weight:400}
+.col.drag{outline:2px dashed var(--son)}
+.card{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--bc);border-radius:8px;padding:8px 9px;margin-bottom:8px;cursor:pointer}
+.card:hover{border-color:var(--ink)}.card .t{font-weight:600;margin-bottom:5px}
+.meta{display:flex;flex-wrap:wrap;gap:5px;font-size:11.5px;color:var(--mute);align-items:center}
+.pill{border-radius:10px;padding:1px 7px;background:var(--paper2);color:var(--ink);font-size:11px}
+.pill.late{background:#f8d4cf;color:#8a1f13}.pill.soon{background:#fbe6b5;color:#7a5200}.pill.hi{background:var(--son);color:#fff}
+.pill.ai{background:#2b2420;color:#f6efdd}.av{width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:10px;font-weight:700}
+.prog{height:5px;background:#e5d8b8;border-radius:3px;margin-top:6px;overflow:hidden}.prog i{display:block;height:100%;background:var(--ink);transition:width .5s}
+.wk{font-size:12px;color:var(--mute);margin:10px 4px 4px;font-weight:600}
+.ov{position:fixed;inset:0;background:rgba(40,30,20,.45);display:none;align-items:flex-start;justify-content:center;z-index:20;overflow:auto;padding:30px 10px}
+.ov.on{display:flex}.dlg{background:var(--card);border-radius:12px;width:min(640px,100%);padding:18px 20px;border:2px solid var(--ink)}
+.dlg h2{margin:0 0 10px;font-size:18px}.row{display:grid;grid-template-columns:120px 1fr;gap:6px 10px;align-items:center;margin-bottom:6px}
+.row label{color:var(--mute);font-size:13px}input,select,textarea{border:1px solid var(--line);border-radius:6px;padding:6px 8px;background:#fff;width:100%}
+textarea{min-height:60px}.acts{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.sec{border-top:1px dashed var(--line);margin-top:12px;padding-top:10px}.sec h4{margin:0 0 6px;font-size:13px}
+.log{font-size:12px;color:var(--mute);margin:3px 0}.cm{background:var(--paper2);border-radius:6px;padding:6px 8px;margin:4px 0;font-size:13px}
+.kv{width:100%;aspect-ratio:4/5;max-height:260px;border-radius:8px;background:linear-gradient(160deg,#32C864,#1E7443);color:#fff;display:flex;flex-direction:column;justify-content:flex-end;padding:14px;font-weight:700;font-size:18px}
+.kv small{font-weight:400;font-size:12px}
+.panel{position:fixed;right:12px;top:58px;width:340px;max-height:70vh;overflow:auto;background:var(--card);border:2px solid var(--ink);border-radius:10px;display:none;z-index:15}
+.panel.on{display:block}.panel h4{margin:0;padding:10px 12px;border-bottom:1px solid var(--line)}
+.nt{padding:8px 12px;border-bottom:1px solid var(--line);font-size:13px;cursor:pointer}.nt.new{background:#fff3d6}.nt small{display:block;color:var(--mute);font-size:11.5px}
+.toasts{position:fixed;right:12px;bottom:12px;display:flex;flex-direction:column;gap:8px;z-index:30}
+.toast{background:#fff;border-radius:14px;box-shadow:0 6px 20px rgba(0,0,0,.2);padding:10px 12px;width:320px;display:flex;gap:10px;font-size:13px;animation:in .3s}
+.toast .ic{width:34px;height:34px;border-radius:8px;background:var(--green);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;flex:none}
+@keyframes in{from{transform:translateY(20px);opacity:0}}
+.demo{background:#2b2420;color:#f6efdd;font-size:12.5px;padding:6px 16px;text-align:center}
+.demo a{color:#ffd77a}
+
+#login{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:80vh;gap:14px;text-align:center}
+#login h1{color:var(--dgreen);margin:0}.hide{display:none!important}
+</style></head><body>
+<div id="login"><h1>Bonbon Marketing</h1><p>Đăng nhập bằng tài khoản Google đã được duyệt.</p>
+<button class="btn pri" id="bLogin">Đăng nhập với Google</button><div id="lerr" style="color:#c0392b"></div></div>
+<div id="app" class="hide">
+<header>
+ <div class="logo">Bonbon Marketing</div><div class="sp"></div>
+ <div class="role" id="who"></div>
+ <button class="btn pri" id="bNew">+ Task mới</button>
+ <button class="bell" id="bBell" aria-label="Thông báo">🔔<b id="nCount">0</b></button>
+ <button class="btn sm" id="bOut">Đăng xuất</button>
+</header>
+<nav>
+ <div class="tab bb on" data-b="bb">Bonbon Mobility</div>
+ <div class="tab vetc" data-b="vetc">VETC Rửa Xe</div>
+ <label class="chk"><input type="checkbox" id="mine" style="width:auto"> Việc của tôi</label>
+ <div class="sp"></div><button class="btn sm" id="bPush">Bật thông báo</button>
+</nav>
+<div class="board" id="board"></div>
+</div>
+<div class="panel" id="panel"><h4>Thông báo</h4><div id="nlist"></div></div>
+<div class="toasts" id="toasts"></div>
+<div class="ov" id="ov"><div class="dlg" id="dlg"></div></div>
+<script type="module" src="app.js"></script>
+</body></html>
