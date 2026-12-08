@@ -4,6 +4,7 @@
 <meta name="theme-color" content="#1E7443"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Bonbon Marketing">
 <link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="views.css">
 <style>
 :root{--paper:#f6efdd;--paper2:#efe4c8;--ink:#2b2420;--mute:#7a6c5d;--line:#d9c9a3;--son:#c0392b;--green:#32C864;--dgreen:#1E7443;--gold:#d9a521;--blue:#2f5d8a;--card:#fffaf0}
 *{box-sizing:border-box}body{margin:0;font-family:-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--paper);color:var(--ink);font-size:14px}
@@ -58,19 +59,63 @@ textarea{min-height:60px}.acts{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0
 <button class="btn pri" id="bLogin">Đăng nhập với Google</button><div id="lerr" style="color:#c0392b"></div></div>
 <div id="app" class="hide">
 <header>
- <div class="logo">Bonbon Marketing</div><div class="sp"></div>
+ <div class="logo">Bonbon Marketing</div>
+ <nav class="app-tabs" aria-label="Trang làm việc">
+  <button class="btn" data-view="office" aria-controls="view-office">Văn phòng</button>
+  <button class="btn" data-view="board" aria-controls="view-board" aria-current="page">Bảng task</button>
+  <button class="btn" data-view="review" aria-controls="view-review">Duyệt (<span id="review-count">0</span>)</button>
+ </nav>
+ <div class="sp"></div>
  <div class="role" id="who"></div>
  <button class="btn pri" id="bNew">+ Task mới</button>
  <button class="bell" id="bBell" aria-label="Thông báo">🔔<b id="nCount">0</b></button>
  <button class="btn sm" id="bOut">Đăng xuất</button>
 </header>
-<nav>
+<main>
+<section id="view-board" aria-label="Bảng task">
+<nav aria-label="Thương hiệu">
  <div class="tab bb on" data-b="bb">Bonbon Mobility</div>
  <div class="tab vetc" data-b="vetc">VETC Rửa Xe</div>
  <label class="chk"><input type="checkbox" id="mine" style="width:auto"> Việc của tôi</label>
  <div class="sp"></div><button class="btn sm" id="bPush">Bật thông báo</button>
 </nav>
 <div class="board" id="board"></div>
+</section>
+<section id="view-office" aria-label="Văn phòng" hidden>
+ <p id="office-status" class="view-status" role="status"></p>
+ <div class="scene" id="scene" aria-label="Bản đồ văn phòng 3D">
+  <div class="tb">
+   <div class="tbr">
+    <button class="btn pri" id="tb-new">+ Việc mới</button>
+    <button class="btn scene-control" id="tb-rot">Tự xoay</button>
+    <button class="btn scene-control" id="tb-all">Toàn cảnh</button>
+    <button class="btn scene-control" id="tb-night">Tối</button>
+    <button class="btn scene-control" id="tb-fs">Toàn màn hình</button>
+   </div>
+   <div class="tbr"><span class="chip" id="ch-run">0 đang làm</span><button class="btn" id="ch-wait">0 chờ duyệt</button></div>
+  </div>
+  <div id="lbls"></div>
+  <div class="pan" id="pan" hidden></div>
+  <div class="leg" id="leg"></div>
+  <div class="foot">Kéo để di chuyển · Kéo chuột phải hoặc cuộn để xoay · Chụm hai ngón để thu phóng</div>
+ </div>
+</section>
+<section class="review" id="view-review" aria-label="Duyệt" hidden>
+ <div class="review-grid">
+  <div><h2>Task chờ duyệt</h2><div id="review-list"></div></div>
+  <article id="review-detail" class="review-detail" aria-label="Chi tiết task"></article>
+ </div>
+ <section class="review-questions" aria-labelledby="questions-title">
+  <div class="questions-heading">
+   <h2 id="questions-title">Câu hỏi chờ trả lời</h2>
+   <button id="toggle-answered" class="btn sm" aria-expanded="false" aria-controls="answered-list">Xem đã trả lời</button>
+  </div>
+  <p id="questions-status" role="status"></p>
+  <div id="questions-list"></div>
+  <div id="answered-list" hidden></div>
+ </section>
+</section>
+</main>
 </div>
 <div class="panel" id="panel"><h4>Thông báo</h4><div id="nlist"></div></div>
 <div class="toasts" id="toasts"></div>
