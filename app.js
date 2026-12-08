@@ -1,7 +1,7 @@
 if (location.hostname.endsWith("github.io")) location.replace("https://bonbon-marketing-651e0.web.app/" + location.search + location.hash);
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getFirestore, collection, doc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy, limit, arrayUnion, runTransaction, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getFirestore, collection, doc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy, limit, arrayUnion, arrayRemove, runTransaction, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { firebaseConfig, vapidKey, pushUrl } from "./firebase-config.js";
 
 const fb = initializeApp(firebaseConfig), auth = getAuth(fb), db = getFirestore(fb);
@@ -116,7 +116,21 @@ let unsub = [];
 function sysNotify(x) {
   try { if ("Notification" in window && Notification.permission === "granted" && document.hidden) new Notification("Bonbon Marketing", { body: x, icon: "icon-192.png" }); } catch (e) {}
 }
+const pushKey = "bb-push-token";
+function pushLabel() { let on = false; try { on = !!localStorage.getItem(pushKey) && Notification.permission === "granted"; } catch {} $("#bPush").textContent = on ? "Tắt trên thiết bị này" : "Bật trên thiết bị này"; return on; }
+async function pushOff() {
+  try {
+    const t = localStorage.getItem(pushKey);
+    const { getMessaging, deleteToken } = await import("https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging.js");
+    await deleteToken(getMessaging(fb)).catch(() => {});
+    if (t) await setDoc(doc(db, "tokens", auth.currentUser.uid), { list: arrayRemove(t) }, { merge: true });
+    localStorage.removeItem(pushKey);
+    toast("Đã tắt thông báo đẩy trên thiết bị này.");
+  } catch (e) { toast("Chưa tắt được: " + (e.message || e.code)); }
+  pushLabel();
+}
 $("#bPush").onclick = async () => {
+  if (pushLabel()) return pushOff();
   if (!("Notification" in window) || !("serviceWorker" in navigator)) { toast("Thiết bị này chưa nhận được thông báo. Trên iPhone: mở app từ biểu tượng trên Màn hình chính (iOS 16.4 trở lên)."); return; }
   const r = await Notification.requestPermission();
   if (r !== "granted") { toast("Thông báo chưa được cho phép. Bật lại trong Cài đặt → Thông báo."); return; }
@@ -128,7 +142,9 @@ $("#bPush").onclick = async () => {
     await navigator.serviceWorker.ready;
     const token = await getToken(getMessaging(fb), { vapidKey, serviceWorkerRegistration: reg });
     await setDoc(doc(db, "tokens", auth.currentUser.uid), { who: me, list: arrayUnion(token), at: now(), ua: navigator.userAgent.slice(0, 120) }, { merge: true });
-    toast("Đã bật thông báo trên thiết bị này. Kể cả khi tắt app vẫn nhận được (Mac cần đang bật).");
+    try { localStorage.setItem(pushKey, token); } catch {}
+    pushLabel();
+    toast("Đã bật thông báo trên thiết bị này, kể cả khi tắt app.");
   } catch (e) { toast("Bật thông báo đẩy chưa được: " + (e.message || e.code)); }
 };
 
@@ -512,7 +528,7 @@ export function newTask() {
 }
 document.querySelectorAll(".tab").forEach(e => e.onclick = () => { brand = e.dataset.b; render(); });
 $("#mine").onchange = updateFilters; $("#bNew").onclick = newTask;
-$("#bBell").onclick = () => $("#panel").classList.toggle("on");
+$("#bBell").onclick = () => { $("#panel").classList.toggle("on"); try { pushLabel(); } catch {} };
 $("#ov").onclick = e => { if (e.target.id === "ov") closeDlg(); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
