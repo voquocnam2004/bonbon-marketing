@@ -255,7 +255,7 @@ export async function initVillage({ onReview }) {
   $("ch-wait").textContent = wait + " chờ duyệt";
   hallL.innerHTML = `<span class="nb">HQ</span><span>Ngọ Môn Huế · Tòa duyệt</span><span class="st">${wait} CHỜ DUYỆT</span>`;
   if (selectedHouse) renderHouse(selectedHouse);
-  if (still && box.offsetParent) step();
+  if (still && box.getClientRects().length) step();
  }
  // nhóm phòng (chú giải)
  const LMN={"truong-phong": "Cột cờ Hà Nội", "qa-cham-bai": "Văn Miếu", "thu-thu-thuong-hieu": "Tháp Bà Ponagar", "nghien-cuu": "Vịnh Hạ Long", "chien-luoc-campaign": "Cầu Vàng", "y-tuong-sang-tao": "Phố đèn lồng Hội An", "phong-noi-dung": "Nhà hát Lớn", "phong-kv": "Chùa Cầu", "phong-video": "Cầu Rồng", "ads": "Landmark 81", "phan-tich-du-lieu": "Bitexco", "automation-sheets": "Cầu Long Biên"};
@@ -349,10 +349,10 @@ export async function initVillage({ onReview }) {
  }
  const v=new T.Vector3();
  function place(d,pos,y){const W=box.clientWidth,H=box.clientHeight;v.copy(pos);v.y=y;v.project(cam);const vis=v.z<1&&Math.abs(v.x)<1.05&&Math.abs(v.y)<1.05;d.style.display=vis&&d.textContent?"":"none";d.style.left=((v.x+1)/2*W)+"px";d.style.top=((1-v.y)/2*H)+"px";}
- const size=()=>{const W=box.clientWidth,H=box.clientHeight;if(!W||!H)return;r.setSize(W,H,false);cam.aspect=W/H;cam.updateProjectionMatrix();};
+ const size=()=>{const W=box.clientWidth,H=box.clientHeight;if(!W||!H)return;r.setPixelRatio(Math.min(devicePixelRatio,2,Math.sqrt(4e6/(W*H))));r.setSize(W,H,false);cam.aspect=W/H;cam.updateProjectionMatrix();};
  new ResizeObserver(() => {
   size();
-  if (still && box.offsetParent) step();
+  if (still && box.getClientRects().length) step();
  }).observe(box);
  size();
  const clock=new T.Clock();
@@ -379,10 +379,10 @@ export async function initVillage({ onReview }) {
   $("tb-rot").hidden = true;
   // OrbitControls emits change during updates. Draw separately to avoid re-entry.
   ctl.addEventListener("change", () => {
-   if (box.offsetParent) requestDraw();
+   if (box.getClientRects().length) requestDraw();
   });
  } else {
-  r.setAnimationLoop(() => { if (box.offsetParent) step(); });
+  r.setAnimationLoop(() => { if (box.getClientRects().length) step(); });
  }
  let drawPending = false;
  function requestDraw() {
