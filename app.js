@@ -26,6 +26,7 @@ function safeUrl(value) {
   try { return new URL(value).href; } catch { return ""; }
 }
 const brandName = b => b === "bb" ? "Bonbon Mobility" : "VETC Rửa Xe";
+const garaStatus = t => t.kvForm?.status === "queued" ? "Đang xuất KV…" : t.kvForm?.status === "done" ? "Đã xuất" : "";
 const reviewTasks = () => T.filter(t => t.st === "review");
 let view = "board", reviewId = null, questions = [], questionsError = false;
 let showAnswered = false, questionsLoaded = false, rooms = {}, village, villageLoading;
@@ -202,9 +203,10 @@ function renderCalendar(tasks, timestamp) {
 }
 function card(t, bc) {
   const ai = t.ai && t.st !== "done";
+  const kvStatus = garaStatus(t);
   const items = checklist(t), done = items.filter(item => item.done).length;
   const progress = items.length ? `<div class="check-progress"><span>☑ ${done}/${items.length}</span><progress aria-label="Tiến độ checklist" value="${done}" max="${items.length}"></progress></div>` : "";
-  return `<div class="card" draggable="true" data-id="${esc(t.id)}" style="--bc:${bc}"><div class="t">${esc(t.t)}</div><div class="meta">${av(t.a)}<span class="pill">${esc(t.ty)}</span>${t.pr === "Cao" ? '<span class="pill hi">Ưu tiên cao</span>' : ""}${dueTag(t)}${t.ai ? `<span class="pill ai">${t.ai.engine === "codex" ? "Codex" : "Claude"}</span>` : ""}${t.rep ? '<span class="pill">↻ lặp lại</span>' : ""}${t.st === "done" ? `<span>✓ ${fmt(t.doneAt)}</span>` : ""}</div>${progress}${ai ? `<div class="meta" style="margin-top:5px">${esc(t.ai.step)}</div><div class="prog"><i style="width:${+t.ai.p || 0}%"></i></div>` : ""}</div>`;
+  return `<div class="card" draggable="true" data-id="${esc(t.id)}" style="--bc:${bc}"><div class="t">${esc(t.t)}</div><div class="meta">${av(t.a)}<span class="pill">${esc(t.ty)}</span>${t.pr === "Cao" ? '<span class="pill hi">Ưu tiên cao</span>' : ""}${dueTag(t)}${kvStatus ? `<span class="pill">${kvStatus}</span>` : ""}${t.ai ? `<span class="pill ai">${t.ai.engine === "codex" ? "Codex" : "Claude"}</span>` : ""}${t.rep ? '<span class="pill">↻ lặp lại</span>' : ""}${t.st === "done" ? `<span>✓ ${fmt(t.doneAt)}</span>` : ""}</div>${progress}${ai ? `<div class="meta" style="margin-top:5px">${esc(t.ai.step)}</div><div class="prog"><i style="width:${+t.ai.p || 0}%"></i></div>` : ""}</div>`;
 }
 function bind() {
   $("#week-days").querySelectorAll("[data-week-task]").forEach(button => {
@@ -385,13 +387,63 @@ async function move(id, st) {
   if (st === "done") notify(`${P[me].n} duyệt Done: "${t.t}"`, t, ["nam", "ta", "pa"]);
 }
 
+function garaForm(t) {
+  const kv = t.kvForm;
+  return `<section class="sec">
+ <button class="btn" type="button" data-a="gara" aria-controls="gara-form" aria-expanded="false">Gara mới → xuất KV</button>
+ <span class="meta" id="gara-status" role="status">${garaStatus(t)}</span>
+ <form id="gara-form" hidden>
+  <div class="row">
+   <label for="gara-ten">Tên gara</label><input id="gara-ten" name="ten" required value="${esc(kv?.ten)}">
+   <label for="gara-dia-chi">Địa chỉ</label><input id="gara-dia-chi" name="dia_chi" required value="${esc(kv?.dia_chi)}">
+   <label for="gara-gio">Giờ mở cửa</label><input id="gara-gio" name="gio" required value="${esc(kv?.gio)}">
+   <label for="gara-hotline">Hotline</label><input id="gara-hotline" name="hotline" type="tel" required value="${esc(kv?.hotline || "039 838 1900")}">
+   <label for="gara-variant">Biến thể</label><select id="gara-variant" name="variant"><option value="1">1 · Chi tiết bên trái</option><option value="2" ${kv?.variant === 2 ? "selected" : ""}>2 · Chi tiết bên phải</option></select>
+  </div>
+  <fieldset><legend>Kích thước</legend>
+   <label><input type="checkbox" checked disabled> 1:1</label>
+   <label><input type="checkbox" name="sizes" value="1080x1350" ${kv?.sizes?.includes("1080x1350") ? "checked" : ""}> 4:5</label>
+   <label><input type="checkbox" name="sizes" value="1080x1920" ${kv?.sizes?.includes("1080x1920") ? "checked" : ""}> 9:16</label>
+  </fieldset>
+  <p class="meta">KV sẽ dùng ảnh gara đã tải vào mục Ảnh và file của task này.</p>
+  <button class="btn pri" type="submit">Xếp hàng xuất KV</button>
+ </form></section>`;
+}
+
+function bindGaraForm(t) {
+  const form = $("#gara-form"), toggle = $('[data-a="gara"]');
+  const button = form.querySelector('button[type="submit"]');
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (button.disabled) return;
+    const fields = new FormData(form);
+    const info = Object.fromEntries(["ten", "dia_chi", "gio", "hotline"].map(key => [key, fields.get(key).trim()]));
+    if (Object.values(info).some(value => !value)) {
+      toast("Nhập đủ tên gara, địa chỉ, giờ mở cửa và hotline.");
+      return;
+    }
+    const kvForm = { status: "queued", by: me, at: now(), ...info,
+      variant: Number(fields.get("variant")), sizes: ["1080x1080", ...fields.getAll("sizes")] };
+    button.disabled = true;
+    try {
+      await save(t, { kvForm });
+      form.hidden = true;
+      toggle.setAttribute("aria-expanded", "false");
+      const current = T.find(task => task.id === t.id);
+      form.parentElement.querySelector("#gara-status").textContent = garaStatus(current?.kvForm?.at === kvForm.at ? current : { kvForm });
+    } catch { /* save đã báo lỗi */ }
+    finally { button.disabled = false; }
+  };
+}
+
 function openTask(id, refresh) {
   const t = T.find(x => x.id === id);
   if (!t) { if (refresh) closeDlg(); return; }
   const commentDraft = refresh ? $("#cmx")?.value : "";
   const checkDraft = refresh ? $("#check-text")?.value : "";
   if (refresh && ($("#dlg").querySelector("textarea:focus,input:focus,#check-add button:disabled,#comment-form button[type=submit]:disabled") ||
-    $('#dlg [data-fix-field="fixbox"]')?.style.display === "block" || $("#rbox")?.style.display === "block")) {
+    $('#dlg [data-fix-field="fixbox"]')?.style.display === "block" || $("#rbox")?.style.display === "block" || $("#gara-form")?.hidden === false)) {
+    $("#gara-status").textContent = garaStatus(t);
     renderChecklist(t);
     $("#comment-list").innerHTML = commentList(t);
     $("#task-history").innerHTML = historyHtml(t);
@@ -415,7 +467,8 @@ function openTask(id, refresh) {
   ${P[me].ai && t.st !== "done" && run !== "queued" && run !== "running" && (!t.ai || t.ai.wait || run === "done" || run === "cancel") ? `<button class="btn ai" data-a="rerun">${t.ai ? "Sửa prompt và chạy lại" : "Giao cho AI"}</button>` : ""}
   ${adm ? `<button class="btn sm" data-a="del">Xoá</button>` : ""}
   <span class="sp"></span><button class="btn" data-a="close">Đóng</button></div>
- ${P[me].ai ? `<div id="rbox" style="display:none;background:#efe4c8;border-radius:8px;padding:10px;margin-bottom:8px"><b style="font-size:13px">Prompt gửi AI (chỉ Quốc Nam thấy) — Tự động chọn Claude hoặc Codex</b><textarea id="rx" style="min-height:110px">${esc(t.t + "\n" + (t.desc || "") + (t.link ? "\nLink: " + t.link : "") + "\n" + (t.cm || []).filter(c => c.x.startsWith("Yêu cầu sửa")).map(c => "- " + nm(c.u) + ": " + c.x).join("\n"))}</textarea><div class="acts" style="margin:6px 0 0;align-items:center"><select id="rmode" style="width:auto"><option value="nhap">Nháp nhanh (8–15 phút)</option><option value="chuan">Chuẩn (đủ quy trình)</option></select><button class="btn ai sm" data-a="rerunok">Chạy</button></div></div>` : ""}
+ ${garaForm(t)}
+ ${P[me].ai ? `<div id="rbox" style="display:none;background:#efe4c8;border-radius:8px;padding:10px;margin-bottom:8px"><b style="font-size:13px">Prompt gửi AI (chỉ Quốc Nam thấy) — Tự động chọn Claude hoặc Codex</b><textarea id="rx" style="min-height:110px">${esc(t.t + "\n" + (t.desc || "") + (t.link ? "\nLink: " + t.link : "") + "\n" + (t.cm || []).filter(c => c.x.startsWith("Yêu cầu sửa")).map(c => "- " + nm(c.u) + ": " + c.x).join("\n"))}</textarea><div class="acts" style="margin:6px 0 0;align-items:center"><label for="rlane">Làn</label><select id="rlane" style="width:auto;max-width:100%"><option value="template" ${t.aiRun?.lane !== "sang-tao" ? "selected" : ""}>Template nhanh</option><option value="sang-tao" ${t.aiRun?.lane === "sang-tao" ? "selected" : ""}>Sáng tạo (3 concept nháp)</option></select><select id="rmode" aria-label="Chế độ" style="width:auto"><option value="nhap">Nháp nhanh (8–15 phút)</option><option value="chuan">Chuẩn (đủ quy trình)</option></select><button class="btn ai sm" data-a="rerunok">Chạy</button></div></div>` : ""}
  <div data-fix-field="fixbox" style="display:none;background:#fff3d6;border-radius:8px;padding:10px;margin-bottom:8px"><b style="font-size:13px">Cần sửa gì?</b><textarea data-fix-field="fixx" placeholder="Headline to hơn, đổi ảnh nền sáng hơn"></textarea><div data-fix-field="fixe" style="color:#c0392b;font-size:12px"></div><div class="acts" style="margin:6px 0 0"><button class="btn pri sm" data-a="fixok">Gửi yêu cầu sửa</button></div></div>
  <section class="sec"><h4>Checklist</h4><ul id="check-items" class="check-items"></ul>
   <form id="check-add" class="task-inline-form"><input id="check-text" aria-label="Mục checklist mới" placeholder="Thêm mục checklist"><button class="btn sm" type="submit">Thêm</button></form>
@@ -432,6 +485,7 @@ function openTask(id, refresh) {
   $("#dlg").querySelectorAll("[data-a]").forEach(b => b.onclick = () => act(t, b.dataset.a).catch(() => {}));
   $("#cmx").value = commentDraft || "";
   bindComment();
+  bindGaraForm(t);
   const form = $("#check-add"), input = $("#check-text"), button = form.querySelector("button");
   input.value = checkDraft || "";
   renderChecklist(t);
@@ -471,12 +525,19 @@ async function act(t, a, root = $("#dlg")) {
     return;
   }
   if (a === "ping") { await save(t, {}, "báo cả team"); notify(`${P[me].n}: cập nhật "${t.t}" — ${COLS.find(c => c[0] === t.st)[1]}`, t, ["nam", "ta", "pa"]); toast("Đã báo cả team"); return; }
+  if (a === "gara") {
+    const form = $("#gara-form"), toggle = $('[data-a="gara"]');
+    form.hidden = !form.hidden;
+    toggle.setAttribute("aria-expanded", String(!form.hidden));
+    if (!form.hidden) $("#gara-ten").focus();
+    return;
+  }
   if (a === "rerun") { $("#rbox").style.display = "block"; return; }
   if (a === "rerunok") {
     const mode = $("#rmode").value, x = $("#rx").value.trim(); if (!x) return;
     const head = mode === "nhap" ? "CHẾ ĐỘ NHÁP NHANH: bỏ moodboard, làm 1 phương án, chạy song song các bước có thể, QA chấm 1 lần không vòng lại.\n\n" : "CHẾ ĐỘ CHUẨN: đủ quy trình và QA.\n\n";
     $("#rbox").style.display = "none";
-    await save(t, { st: "doing", aiRun: { status: "queued", engine: "auto", mode, prompt: head + x, at: now() }, ai: { ...(t.ai || {}), step: "Đang chờ Claude trên Mac nhận việc", p: 2, wait: 0, engine: "auto" } }, t.ai ? "sửa prompt và chạy lại AI" : "giao cho AI");
+    await save(t, { st: "doing", aiRun: { status: "queued", engine: "auto", mode, lane: $("#rlane").value, prompt: ($("#rlane").value === "template" ? "LÀN TEMPLATE NHANH.\n" : "LÀN SÁNG TẠO (3 CONCEPT NHÁP).\n") + head + x, at: now() }, ai: { ...(t.ai || {}), step: "Đang chờ Claude trên Mac nhận việc", p: 2, wait: 0, engine: "auto" } }, t.ai ? "sửa prompt và chạy lại AI" : "giao cho AI");
     toast("Đã giao. Claude trên Mac sẽ nhận việc trong vài giây (máy cần đang bật)."); openTask(t.id); return;
   }
   if (a === "stopai") {
@@ -618,6 +679,7 @@ function renderReview() {
     ${kv ? `<img class="preview" src="${esc(kv)}" alt="KV chờ duyệt">` : ""}
     ${task.ai?.output ? '<section class="sec"><h4>Nội dung AI</h4><p id="review-output" class="review-copy"></p></section>' : ""}
     ${capcut ? `<section class="sec"><h4>Video</h4><a href="${esc(capcut)}" target="_blank" rel="noopener noreferrer">Mở bản dựng trên CapCut</a></section>` : ""}
+    ${garaStatus(task) ? `<span class="pill">${garaStatus(task)}</span>` : ""}
     <section class="sec"><h4>Mô tả</h4><p class="review-copy">${esc(task.desc) || "Chưa có mô tả."}</p></section>
     <section class="sec"><h4>Bình luận</h4>${(task.cm || []).map(c =>
       `<div class="cm"><b>${esc(nm(c.u))}</b> <span class="log">${fmt(c.at)}</span><p class="review-copy">${commentHtml(c.x)}</p></div>`).join("") || '<p class="review-muted">Chưa có bình luận.</p>'}</section>

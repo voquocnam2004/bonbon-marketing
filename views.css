@@ -205,3 +205,9 @@ button, .btn { -webkit-appearance: none; appearance: none; color: var(--ink); fo
   .lan { position: static !important; }
   .lanm { position: absolute !important; left: 0 !important; right: 0 !important; top: auto !important; bottom: calc(100% + 8px) !important; max-height: 50dvh; overflow-y: auto; z-index: 30; transform: none !important; }
 }
+
+#gara-status { display: inline; margin-inline-start: 6px; }
+#gara-form { margin-top: 10px; }
+#gara-form fieldset { margin: 10px 0 0; border: 1px solid var(--line); border-radius: 6px; }
+#gara-form fieldset label { display: inline-flex; gap: 4px; align-items: center; margin-inline-end: 12px; }
+#gara-form input[type="checkbox"] { width: auto; }
