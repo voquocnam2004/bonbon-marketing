@@ -1,2 +1,2 @@
-{ "hosting": { "public": ".", "ignore": ["firebase.json", ".firebaserc", "**/.*"],
+{ "hosting": { "public": ".", "ignore": ["firebase.json", ".firebaserc", "deploy.sh", "**/.*"],
   "headers": [{ "source": "**/*.@(js|css|html)", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }] } }

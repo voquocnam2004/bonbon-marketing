@@ -114,3 +114,26 @@
   .toasts { left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); }
   .toast { width: auto; }
 }
+
+/* iOS: nút không bị chữ xanh mặc định */
+button, .btn { -webkit-appearance: none; appearance: none; color: var(--ink); font: inherit; }
+.btn.pri, .btn.ok { color: #fff; } .btn.ai { color: #f6efdd; }
+.app-tabs button { color: var(--ink); }
+
+@media (max-width: 740px) {
+  #view-office .scene { height: calc(100dvh - 150px - env(safe-area-inset-bottom)); min-height: 420px; }
+  .tb { left: 8px; right: 8px; top: 8px; gap: 6px; }
+  .tbr { gap: 5px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .tbr::-webkit-scrollbar { display: none; }
+  .tb .btn, .tb .chip { min-height: 32px; padding: 0 10px; font-size: 13px; white-space: nowrap; flex: none; }
+  #tb-fs { display: none; }                 /* iPhone không hỗ trợ toàn màn hình cho phần tử */
+  .lbl { font-size: 11px; padding: 3px 6px 4px; }
+  .lbl.quiet { display: none; }             /* phòng đang rảnh: ẩn nhãn cho đỡ rối */
+  .lbl.hall { font-size: 11px; }
+  .leg { left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); flex-wrap: nowrap; overflow-x: auto; gap: 6px; scrollbar-width: none; }
+  .leg::-webkit-scrollbar { display: none; }
+  .lanb { flex: none; grid-template-columns: auto auto; min-height: 34px; padding: 3px 9px 3px 5px; }
+  .lanb .lt2, .lanb small { display: none; }
+  .foot { display: none; }
+  .lanm { position: fixed; left: 8px; right: 8px; bottom: calc(56px + env(safe-area-inset-bottom)); min-width: 0; max-height: 55dvh; overflow-y: auto; z-index: 20; }
+}
