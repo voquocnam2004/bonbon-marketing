@@ -1,3 +1,4 @@
+if (location.hostname.endsWith("github.io")) location.replace("https://bonbon-marketing-651e0.web.app/" + location.search + location.hash);
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, doc, addDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy, limit, arrayUnion, runTransaction, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -383,10 +384,11 @@ function openTask(id, refresh) {
   ${t.st === "review" && adm ? `<button class="btn ok" data-a="approve">Duyệt — Done</button><button class="btn" data-a="fix">Yêu cầu sửa</button>` : ""}
   ${t.st !== "done" && t.st === "todo" ? `<button class="btn" data-a="doing">Bắt đầu làm</button>` : ""}
   <button class="btn" data-a="ping">🔔 Báo cả team</button>
-  ${P[me].ai && t.st !== "done" && run !== "queued" && (!t.ai || t.ai.wait) ? `<button class="btn ai" data-a="rerun">${t.ai ? "Sửa prompt và chạy lại" : "Giao cho AI"}</button>` : ""}
+  ${P[me].ai && (run === "queued" || run === "running") ? `<button class="btn" data-a="stopai">Dừng AI</button>` : ""}
+  ${P[me].ai && t.st !== "done" && run !== "queued" && run !== "running" && (!t.ai || t.ai.wait || run === "done" || run === "cancel") ? `<button class="btn ai" data-a="rerun">${t.ai ? "Sửa prompt và chạy lại" : "Giao cho AI"}</button>` : ""}
   ${adm ? `<button class="btn sm" data-a="del">Xoá</button>` : ""}
   <span class="sp"></span><button class="btn" data-a="close">Đóng</button></div>
- ${P[me].ai ? `<div id="rbox" style="display:none;background:#efe4c8;border-radius:8px;padding:10px;margin-bottom:8px"><b style="font-size:13px">Prompt gửi AI (chỉ Quốc Nam thấy) — Tự động chọn Claude hoặc Codex</b><textarea id="rx" style="min-height:110px">${esc(t.t + "\n" + (t.desc || "") + (t.link ? "\nLink: " + t.link : "") + "\n" + (t.cm || []).filter(c => c.x.startsWith("Yêu cầu sửa")).map(c => "- " + nm(c.u) + ": " + c.x).join("\n"))}</textarea><div class="acts" style="margin:6px 0 0"><button class="btn ai sm" data-a="rerunok">Chạy</button></div></div>` : ""}
+ ${P[me].ai ? `<div id="rbox" style="display:none;background:#efe4c8;border-radius:8px;padding:10px;margin-bottom:8px"><b style="font-size:13px">Prompt gửi AI (chỉ Quốc Nam thấy) — Tự động chọn Claude hoặc Codex</b><textarea id="rx" style="min-height:110px">${esc(t.t + "\n" + (t.desc || "") + (t.link ? "\nLink: " + t.link : "") + "\n" + (t.cm || []).filter(c => c.x.startsWith("Yêu cầu sửa")).map(c => "- " + nm(c.u) + ": " + c.x).join("\n"))}</textarea><div class="acts" style="margin:6px 0 0;align-items:center"><select id="rmode" style="width:auto"><option value="nhap">Nháp nhanh (8–15 phút)</option><option value="chuan">Chuẩn (đủ quy trình)</option></select><button class="btn ai sm" data-a="rerunok">Chạy</button></div></div>` : ""}
  <div data-fix-field="fixbox" style="display:none;background:#fff3d6;border-radius:8px;padding:10px;margin-bottom:8px"><b style="font-size:13px">Cần sửa gì?</b><textarea data-fix-field="fixx" placeholder="Headline to hơn, đổi ảnh nền sáng hơn"></textarea><div data-fix-field="fixe" style="color:#c0392b;font-size:12px"></div><div class="acts" style="margin:6px 0 0"><button class="btn pri sm" data-a="fixok">Gửi yêu cầu sửa</button></div></div>
  <section class="sec"><h4>Checklist</h4><ul id="check-items" class="check-items"></ul>
   <form id="check-add" class="task-inline-form"><input id="check-text" aria-label="Mục checklist mới" placeholder="Thêm mục checklist"><button class="btn sm" type="submit">Thêm</button></form>
@@ -438,14 +440,22 @@ async function act(t, a, root = $("#dlg")) {
     await save(t, patch, "yêu cầu sửa, chuyển về Đang làm");
     notify(`${P[me].n} yêu cầu sửa "${t.t}"`, t, t.ai ? ["nam"] : [t.a]);
     if (t.ai && me !== "nam") toast("Đã báo Quốc Nam xem lại và chạy lại AI");
+    field("fixbox").style.display = "none"; openTask(t.id);
     return;
   }
   if (a === "ping") { await save(t, {}, "báo cả team"); notify(`${P[me].n}: cập nhật "${t.t}" — ${COLS.find(c => c[0] === t.st)[1]}`, t, ["nam", "ta", "pa"]); toast("Đã báo cả team"); return; }
   if (a === "rerun") { $("#rbox").style.display = "block"; return; }
   if (a === "rerunok") {
-    const x = $("#rx").value.trim(); if (!x) return;
-    await save(t, { st: "doing", aiRun: { status: "queued", engine: "auto", prompt: x, at: now() }, ai: { ...(t.ai || {}), step: "Đang chờ Claude trên Mac nhận việc", p: 2, wait: 0, engine: "auto" } }, t.ai ? "sửa prompt và chạy lại AI" : "giao cho AI");
-    toast("Đã xếp hàng. Claude trên Mac sẽ nhận việc ở lần kiểm tra tới."); return;
+    const mode = $("#rmode").value, x = $("#rx").value.trim(); if (!x) return;
+    const head = mode === "nhap" ? "CHẾ ĐỘ NHÁP NHANH: bỏ moodboard, làm 1 phương án, chạy song song các bước có thể, QA chấm 1 lần không vòng lại.\n\n" : "CHẾ ĐỘ CHUẨN: đủ quy trình và QA.\n\n";
+    $("#rbox").style.display = "none";
+    await save(t, { st: "doing", aiRun: { status: "queued", engine: "auto", mode, prompt: head + x, at: now() }, ai: { ...(t.ai || {}), step: "Đang chờ Claude trên Mac nhận việc", p: 2, wait: 0, engine: "auto" } }, t.ai ? "sửa prompt và chạy lại AI" : "giao cho AI");
+    toast("Đã giao. Claude trên Mac sẽ nhận việc trong vài giây (máy cần đang bật)."); openTask(t.id); return;
+  }
+  if (a === "stopai") {
+    $("#rbox").style.display = "none";
+    await save(t, { "aiRun.status": "cancel", "aiRun.cancelAt": now(), ai: { ...(t.ai || {}), step: "Đã dừng — sửa prompt để chạy lại", wait: 1 } }, "dừng AI");
+    toast("Đã gửi lệnh dừng tới Mac."); openTask(t.id); return;
   }
   if (a === "del") { if (!confirmBox(t)) return; return; }
 }
@@ -621,8 +631,18 @@ function renderQuestions() {
      <button class="btn sm" ${pendingAnswers.has(q.id) ? "disabled" : ""}>Lưu</button>
     </form></article>`).join("");
   answered.innerHTML = showAnswered ? complete.map(q => `<article class="review-question">${questionText(q)}
-    <p class="review-copy">${esc(q.answer)}</p><div class="log">${esc(nm(q.answeredBy))} ${fmt(q.answeredAt)}</div></article>`).join("")
+    <p class="review-copy">${esc(q.answer)}</p><div class="log">${esc(nm(q.answeredBy))} ${fmt(q.answeredAt)}${q.answeredBy === me || P[me]?.admin ? ` <button class="btn sm" data-edit-q="${esc(q.id)}">Sửa</button>` : ""}</div></article>`).join("")
     || '<p class="review-muted">Chưa có câu hỏi đã trả lời.</p>' : "";
+  answered.querySelectorAll("[data-edit-q]").forEach(b => b.onclick = () => {
+    const id = b.dataset.editQ, q = questions.find(x => x.id === id), art = b.closest("article");
+    const f = document.createElement("form"); f.className = "question-form";
+    const inp = document.createElement("input"); inp.value = q?.answer || ""; inp.required = true;
+    const ok = document.createElement("button"); ok.className = "btn sm"; ok.textContent = "Lưu";
+    f.append(inp, ok); art.querySelector(".review-copy").replaceWith(f); inp.focus();
+    f.onsubmit = async e => { e.preventDefault(); const v = inp.value.trim(); if (!v) return;
+      try { await updateDoc(doc(db, "questions", id), { answer: v, answeredBy: me, answeredAt: now() }); toast("Đã sửa câu trả lời."); }
+      catch { toast("Không sửa được câu trả lời."); } };
+  });
   pending.querySelectorAll("form").forEach(form => {
     const id = form.dataset.question;
     const input = form.querySelector("input");
