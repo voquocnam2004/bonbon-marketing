@@ -3,6 +3,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/fireba
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, doc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy, limit, arrayUnion, arrayRemove, runTransaction, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { firebaseConfig, vapidKey, pushUrl } from "./firebase-config.js";
+import { fbHtml, fbWire, fbText } from "./fb-templates.js";
 
 const fb = initializeApp(firebaseConfig), auth = getAuth(fb), db = getFirestore(fb);
 const P = {
@@ -450,7 +451,7 @@ function openTask(id, refresh) {
     return;
   }
   openId = id; N.filter(n => n.t === id).forEach(n => readN(n.id));
-  const adm = P[me].admin, lb = COLS.find(c => c[0] === t.st)?.[1] || "—", link = safeUrl(t.link), cap = safeUrl(t.capcut), kv = "";
+  const adm = P[me].admin, lb = COLS.find(c => c[0] === t.st)?.[1] || "—", link = safeUrl(t.link), kv = "";
   const run = t.aiRun?.status;
   const xs = t.exportReq?.status;
   $("#dlg").innerHTML = `<h2>${esc(t.t)}</h2>
@@ -458,7 +459,6 @@ function openTask(id, refresh) {
  <div class="row"><label>Người giao</label><div>${esc(nm(t.by))}</div><label>Hạn chót</label><div>${fmt(t.due)}</div><label>Ưu tiên</label><div>${esc(t.pr)}</div><label>Mô tả</label><div style="white-space:pre-wrap">${esc(t.desc) || "<i style='color:#998'>Chưa có</i>"}</div>${link ? `<label>Link</label><div><a href="${esc(link)}" target="_blank" rel="noopener">${esc(link)}</a></div>` : ""}</div>
  ${t.ai ? `<div class="sec"><h4>${t.ai.engine === "codex" ? "Codex làm, Claude QA" : "Claude đang làm"}</h4><div class="meta">${esc(t.ai.step)}</div><div class="prog"><i style="width:${+t.ai.p || 0}%"></i></div>${kv ? `<img src="${esc(kv)}" style="width:100%;margin-top:10px;border-radius:8px" alt="KV chờ duyệt">` : ""}</div>` : ""}
  ${run === "queued" ? `<div class="sec"><div class="meta">Đang chờ Claude trên Mac nhận việc</div></div>` : ""}
- ${cap ? `<div class="sec"><h4>Video</h4><a href="${esc(cap)}" target="_blank" rel="noopener">Mở bản dựng trên CapCut ↗</a></div>` : ""}
  <div class="acts">
   ${t.st !== "done" && t.st !== "review" ? `<button class="btn" data-a="review">${adm ? "Gửi chờ duyệt" : "Báo Done"}</button>` : ""}
   ${t.st === "review" && adm ? `<button class="btn ok" data-a="approve">Duyệt — Done</button><button class="btn" data-a="fix">Yêu cầu sửa</button>` : ""}
@@ -473,7 +473,7 @@ function openTask(id, refresh) {
   <span class="sp"></span><button class="btn" data-a="close">Đóng</button></div>
  ${garaForm(t)}
  ${P[me].ai ? `<div id="rbox" style="display:none;background:#efe4c8;border-radius:8px;padding:10px;margin-bottom:8px"><b style="font-size:13px">Prompt gửi AI (chỉ Quốc Nam thấy) — Tự động chọn Claude hoặc Codex</b><textarea id="rx" style="min-height:110px">${esc(t.t + "\n" + (t.desc || "") + (t.link ? "\nLink: " + t.link : "") + "\n" + (t.cm || []).filter(c => c.x.startsWith("Yêu cầu sửa")).map(c => "- " + nm(c.u) + ": " + c.x).join("\n"))}</textarea><div class="acts" style="margin:6px 0 0;align-items:center"><label for="rlane">Làn</label><select id="rlane" style="width:auto;max-width:100%"><option value="template" ${t.aiRun?.lane !== "sang-tao" ? "selected" : ""}>Template nhanh</option><option value="sang-tao" ${t.aiRun?.lane === "sang-tao" ? "selected" : ""}>Sáng tạo (3 concept nháp)</option></select><select id="rmode" aria-label="Chế độ" style="width:auto${t.aiRun?.lane !== "sang-tao" ? ";display:none" : ""}"><option value="nhap">Nháp nhanh (8–15 phút)</option><option value="chuan">Chuẩn (đủ quy trình)</option></select><button class="btn ai sm" data-a="rerunok">Chạy</button></div></div>` : ""}
- <div data-fix-field="fixbox" style="display:none;background:#fff3d6;border-radius:8px;padding:10px;margin-bottom:8px"><b style="font-size:13px">Cần sửa gì?</b><textarea data-fix-field="fixx" placeholder="Headline to hơn, đổi ảnh nền sáng hơn"></textarea><div data-fix-field="fixe" style="color:#c0392b;font-size:12px"></div><div class="acts" style="margin:6px 0 0"><button class="btn pri sm" data-a="fixok">Gửi yêu cầu sửa</button></div></div>
+ <div data-fix-field="fixbox" style="display:none;background:#fff3d6;border-radius:8px;padding:10px;margin-bottom:8px"><b style="font-size:13px">Cần sửa gì?</b>${fbHtml(t.ty)}<textarea data-fix-field="fixx" placeholder="Góp ý khác (không bắt buộc)"></textarea><div data-fix-field="fixe" style="color:#c0392b;font-size:12px"></div><div class="acts" style="margin:6px 0 0"><button class="btn pri sm" data-a="fixok">Gửi yêu cầu sửa</button></div></div>
  <section class="sec"><h4>Checklist</h4><ul id="check-items" class="check-items"></ul>
   <form id="check-add" class="task-inline-form"><input id="check-text" aria-label="Mục checklist mới" placeholder="Thêm mục checklist"><button class="btn sm" type="submit">Thêm</button></form>
  </section>
@@ -517,9 +517,9 @@ async function act(t, a, root = $("#dlg")) {
   if (a === "review") { await move(t.id, "review"); return; }
   if (a === "doing") { await move(t.id, "doing"); return; }
   if (a === "approve") { await move(t.id, "done"); return; }
-  if (a === "fix") { field("fixbox").style.display = "block"; field("fixx").focus(); return; }
+  if (a === "fix") { const b = field("fixbox"); b.style.display = "block"; if (!b.dataset.w) { fbWire(b); b.dataset.w = 1; } if (!b.querySelector(".fbt")) field("fixx").focus(); return; }
   if (a === "fixok") {
-    const x = field("fixx").value.trim(); if (!x) { field("fixe").textContent = "Ghi rõ cần sửa gì trước khi gửi"; return; }
+    const fx = fbText(field("fixbox")), free = field("fixx").value.trim(), x = [fx, free && (fx ? "• Khác: " + free : free)].filter(Boolean).join("\n"); if (!x) { field("fixe").textContent = "Chọn ít nhất 1 mục Cần sửa hoặc ghi góp ý"; return; }
     const patch = { st: "doing", cm: arrayUnion({ u: me, x: "Yêu cầu sửa: " + x, at: now() }) };
     if (t.ai && me === "nam") patch.ai = { ...t.ai, step: "Chờ Quốc Nam xem lại góp ý và sửa prompt", wait: 1 };
     await save(t, patch, "yêu cầu sửa, chuyển về Đang làm");
@@ -712,20 +712,19 @@ function renderReview() {
     root.innerHTML = '<p class="review-muted">Chọn một task để xem chi tiết.</p>';
     return;
   }
-  const kv = "", capcut = safeUrl(task.capcut);
+  const kv = "";
   root.dataset.task = task.id;
   root.innerHTML = `<h2>${esc(task.t)}</h2><span class="pill">${brandName(task.b)}</span>
     ${kv ? `<img class="preview" src="${esc(kv)}" alt="KV chờ duyệt">` : ""}
     ${task.ai?.output ? '<section class="sec"><h4>Nội dung AI</h4><p id="review-output" class="review-copy"></p></section>' : ""}
-    ${capcut ? `<section class="sec"><h4>Video</h4><a href="${esc(capcut)}" target="_blank" rel="noopener noreferrer">Mở bản dựng trên CapCut</a></section>` : ""}
     ${garaStatus(task) ? `<span class="pill">${garaStatus(task)}</span>` : ""}
     <section class="sec"><h4>Mô tả</h4><p class="review-copy">${esc(task.desc) || "Chưa có mô tả."}</p></section>
     <section class="sec"><h4>Bình luận</h4>${(task.cm || []).map(c =>
       `<div class="cm"><b>${esc(nm(c.u))}</b> <span class="log">${fmt(c.at)}</span><p class="review-copy">${commentHtml(c.x)}</p></div>`).join("") || '<p class="review-muted">Chưa có bình luận.</p>'}</section>
     ${P[me]?.admin ? `<div class="acts"><button class="btn ok" data-a="approve">Duyệt</button><button class="btn" data-a="fix">Yêu cầu sửa</button></div>
     <div data-fix-field="fixbox" class="fixbox" style="display:none">
-     <label for="review-fix">Cần sửa gì?</label>
-     <textarea id="review-fix" data-fix-field="fixx"></textarea>
+     <label for="review-fix">Cần sửa gì?</label>${fbHtml(task.ty)}
+     <textarea id="review-fix" data-fix-field="fixx" placeholder="Góp ý khác (không bắt buộc)"></textarea>
      <div data-fix-field="fixe" class="fix-error" role="status"></div>
      <button class="btn pri sm" data-a="fixok">Gửi yêu cầu sửa</button>
     </div>` : ""}`;

@@ -218,3 +218,12 @@ button, .btn { -webkit-appearance: none; appearance: none; color: var(--ink); fo
 }
 
 .intro{max-width:760px;margin:0 auto;padding:12px 16px 40px;line-height:1.6}.intro h2{margin:0 0 6px;color:var(--dgreen)}.intro h3{margin:0 0 6px}.intro ul{margin:4px 0 8px;padding-left:20px}
+.fbt{display:flex;flex-direction:column;gap:6px;margin:6px 0}
+.fbi{background:#fffaf0;border:1px solid #eadbb5;border-radius:8px;padding:6px 8px}
+.fbh{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:13px}
+.fbs{display:flex;gap:4px;flex-shrink:0}
+.fbs .btn.on[data-fbv=ok]{background:#32C864;color:#fff}
+.fbs .btn.on[data-fbv=fix]{background:#e67e22;color:#fff}
+.fbd small{display:block;color:#7a6a45;margin:4px 0}
+.fbd input,.fbd textarea{width:100%;margin-top:4px}
+.fbd textarea{min-height:50px}

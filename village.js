@@ -320,7 +320,10 @@ export async function initVillage({ onReview }) {
   r.domElement.addEventListener("wheel",e=>{e.preventDefault();e.stopImmediatePropagation();fly=null;ctl.autoRotate=false;$("tb-rot").textContent="Tự xoay";
    const off=cam.position.clone().sub(ctl.target);
    const dy=e.deltaMode===1?e.deltaY*16:e.deltaY,dx=e.deltaMode===1?e.deltaX*16:e.deltaX;
-   if(e.ctrlKey){const k=Math.exp(dy*.01);off.setLength(Math.max(ctl.minDistance,Math.min(ctl.maxDistance,off.length()*k)));}
+   // Chuột có bánh cuộn: bước nhảy lớn, theo dòng, không có cuộn ngang → zoom. Trackpad giữ cử chỉ cũ.
+   const isMouse=e.deltaMode===1||(dx===0&&Math.abs(dy)>=40&&Math.abs(dy-Math.round(dy))<1e-6&&Math.abs(dy)%1===0&&!e.ctrlKey&&(Math.abs(dy)%100===0||Math.abs(dy)%120===0||Math.abs(dy)%53===0||Math.abs(dy)>=100));
+   if(isMouse){const k=Math.exp(Math.sign(dy)*Math.min(Math.abs(dy),120)*.0035);off.setLength(Math.max(ctl.minDistance,Math.min(ctl.maxDistance,off.length()*k)));}
+   else if(e.ctrlKey){const k=Math.exp(dy*.01);off.setLength(Math.max(ctl.minDistance,Math.min(ctl.maxDistance,off.length()*k)));}
    else{const sp=new T.Spherical().setFromVector3(off);sp.theta+=dx*.004;sp.phi=Math.max(.15,Math.min(ctl.maxPolarAngle,sp.phi+dy*.003));off.setFromSpherical(sp);}
    cam.position.copy(ctl.target).add(off);ctl.update();},{passive:false,capture:true});}
  r.domElement.addEventListener("pointerup",e=>{if(e.button!==0||!down||Math.hypot(e.clientX-down[0],e.clientY-down[1])>5)return;const rc=r.domElement.getBoundingClientRect();mp.set((e.clientX-rc.left)/rc.width*2-1,-(e.clientY-rc.top)/rc.height*2+1);ray.setFromCamera(mp,cam);
