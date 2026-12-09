@@ -465,10 +465,11 @@ function openTask(id, refresh) {
   <button class="btn" data-a="ping">🔔 Báo cả team</button>
   ${P[me].ai && (run === "queued" || run === "running") ? `<button class="btn" data-a="stopai">Dừng AI</button>` : ""}
   ${P[me].ai && t.st !== "done" && run !== "queued" && run !== "running" && (!t.ai || t.ai.wait || run === "done" || run === "cancel") ? `<button class="btn ai" data-a="rerun">${t.ai ? "Sửa prompt và chạy lại" : "Giao cho AI"}</button>` : ""}
+  ${adm || t.by === me ? `<button class="btn sm" data-a="edit">Sửa task</button>` : ""}
   ${adm ? `<button class="btn sm" data-a="del">Xoá</button>` : ""}
   <span class="sp"></span><button class="btn" data-a="close">Đóng</button></div>
  ${garaForm(t)}
- ${P[me].ai ? `<div id="rbox" style="display:none;background:#efe4c8;border-radius:8px;padding:10px;margin-bottom:8px"><b style="font-size:13px">Prompt gửi AI (chỉ Quốc Nam thấy) — Tự động chọn Claude hoặc Codex</b><textarea id="rx" style="min-height:110px">${esc(t.t + "\n" + (t.desc || "") + (t.link ? "\nLink: " + t.link : "") + "\n" + (t.cm || []).filter(c => c.x.startsWith("Yêu cầu sửa")).map(c => "- " + nm(c.u) + ": " + c.x).join("\n"))}</textarea><div class="acts" style="margin:6px 0 0;align-items:center"><label for="rlane">Làn</label><select id="rlane" style="width:auto;max-width:100%"><option value="template" ${t.aiRun?.lane !== "sang-tao" ? "selected" : ""}>Template nhanh</option><option value="sang-tao" ${t.aiRun?.lane === "sang-tao" ? "selected" : ""}>Sáng tạo (3 concept nháp)</option></select><select id="rmode" aria-label="Chế độ" style="width:auto"><option value="nhap">Nháp nhanh (8–15 phút)</option><option value="chuan">Chuẩn (đủ quy trình)</option></select><button class="btn ai sm" data-a="rerunok">Chạy</button></div></div>` : ""}
+ ${P[me].ai ? `<div id="rbox" style="display:none;background:#efe4c8;border-radius:8px;padding:10px;margin-bottom:8px"><b style="font-size:13px">Prompt gửi AI (chỉ Quốc Nam thấy) — Tự động chọn Claude hoặc Codex</b><textarea id="rx" style="min-height:110px">${esc(t.t + "\n" + (t.desc || "") + (t.link ? "\nLink: " + t.link : "") + "\n" + (t.cm || []).filter(c => c.x.startsWith("Yêu cầu sửa")).map(c => "- " + nm(c.u) + ": " + c.x).join("\n"))}</textarea><div class="acts" style="margin:6px 0 0;align-items:center"><label for="rlane">Làn</label><select id="rlane" style="width:auto;max-width:100%"><option value="template" ${t.aiRun?.lane !== "sang-tao" ? "selected" : ""}>Template nhanh</option><option value="sang-tao" ${t.aiRun?.lane === "sang-tao" ? "selected" : ""}>Sáng tạo (3 concept nháp)</option></select><select id="rmode" aria-label="Chế độ" style="width:auto${t.aiRun?.lane !== "sang-tao" ? ";display:none" : ""}"><option value="nhap">Nháp nhanh (8–15 phút)</option><option value="chuan">Chuẩn (đủ quy trình)</option></select><button class="btn ai sm" data-a="rerunok">Chạy</button></div></div>` : ""}
  <div data-fix-field="fixbox" style="display:none;background:#fff3d6;border-radius:8px;padding:10px;margin-bottom:8px"><b style="font-size:13px">Cần sửa gì?</b><textarea data-fix-field="fixx" placeholder="Headline to hơn, đổi ảnh nền sáng hơn"></textarea><div data-fix-field="fixe" style="color:#c0392b;font-size:12px"></div><div class="acts" style="margin:6px 0 0"><button class="btn pri sm" data-a="fixok">Gửi yêu cầu sửa</button></div></div>
  <section class="sec"><h4>Checklist</h4><ul id="check-items" class="check-items"></ul>
   <form id="check-add" class="task-inline-form"><input id="check-text" aria-label="Mục checklist mới" placeholder="Thêm mục checklist"><button class="btn sm" type="submit">Thêm</button></form>
@@ -532,7 +533,7 @@ async function act(t, a, root = $("#dlg")) {
     if (!form.hidden) $("#gara-ten").focus();
     return;
   }
-  if (a === "rerun") { $("#rbox").style.display = "block"; return; }
+  if (a === "rerun") { $("#rbox").style.display = "block"; const ln = $("#rlane"), md = $("#rmode"); if (ln && md) { const f = () => md.style.display = ln.value === "sang-tao" ? "" : "none"; ln.onchange = f; f(); } return; }
   if (a === "rerunok") {
     const mode = $("#rmode").value, x = $("#rx").value.trim(); if (!x) return;
     const head = mode === "nhap" ? "CHẾ ĐỘ NHÁP NHANH: bỏ moodboard, làm 1 phương án, chạy song song các bước có thể, QA chấm 1 lần không vòng lại.\n\n" : "CHẾ ĐỘ CHUẨN: đủ quy trình và QA.\n\n";
@@ -545,6 +546,7 @@ async function act(t, a, root = $("#dlg")) {
     await save(t, { "aiRun.status": "cancel", "aiRun.cancelAt": now(), ai: { ...(t.ai || {}), step: "Đã dừng — sửa prompt để chạy lại", wait: 1 } }, "dừng AI");
     toast("Đã gửi lệnh dừng tới Mac."); openTask(t.id); return;
   }
+  if (a === "edit") { newTask(t); return; }
   if (a === "del") { if (!confirmBox(t)) return; return; }
 }
 function confirmBox(t) {
@@ -557,30 +559,38 @@ function confirmBox(t) {
   return false;
 }
 
-export function newTask() {
+export function newTask(edit) {
+  const E = edit && edit.id ? edit : null;
   const opt = o => Object.entries(P).map(([k, v]) => `<option value="${k}" ${k === o ? "selected" : ""}>${v.n}</option>`).join("");
-  const d = new Date(Date.now() + 3 * 864e5); d.setHours(17, 0, 0, 0);
+  const d = E ? new Date(E.due) : new Date(Date.now() + 3 * 864e5); if (!E) d.setHours(17, 0, 0, 0);
   const local = new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
   openId = null;
-  $("#dlg").innerHTML = `<h2>Task mới</h2>
- <div class="row"><label>Tên task</label><input id="f_t" placeholder="KV ưu đãi rửa xe cuối năm">
- <label>Thương hiệu</label><select id="f_b"><option value="bb" ${brand === "bb" ? "selected" : ""}>Bonbon Mobility</option><option value="vetc" ${brand === "vetc" ? "selected" : ""}>VETC Rửa Xe</option></select>
- <label>Người làm</label><select id="f_a">${opt(me === "ta" ? "pa" : me)}</select>
+  const sel = (v, x) => v === x ? "selected" : "";
+  $("#dlg").innerHTML = `<h2>${E ? "Sửa task" : "Task mới"}</h2>
+ <div class="row"><label>Tên task</label><input id="f_t" placeholder="KV ưu đãi rửa xe cuối năm" value="${E ? esc(E.t) : ""}">
+ <label>Thương hiệu</label><select id="f_b"><option value="bb" ${sel(E ? E.b : brand, "bb")}>Bonbon Mobility</option><option value="vetc" ${sel(E ? E.b : brand, "vetc")}>VETC Rửa Xe</option></select>
+ <label>Người làm</label><select id="f_a">${opt(E ? E.a : (me === "ta" ? "pa" : me))}</select>
  <label>Hạn chót</label><input id="f_d" type="datetime-local" value="${local}">
- <label>Ưu tiên</label><select id="f_p"><option>Cao</option><option selected>Trung bình</option><option>Thấp</option></select>
- <label>Loại việc</label><select id="f_y">${TYPES.map(x => `<option>${x}</option>`).join("")}</select>
- <label>Lặp lại</label><select id="f_r"><option value="">Không</option><option>Hằng ngày</option><option>Hằng tuần (thứ Hai)</option><option>Hằng tháng</option></select>
- <label>Mô tả</label><textarea id="f_x" placeholder="Mục tiêu, đối tượng, kênh, yêu cầu"></textarea>
- <label for="f_check">Checklist (mỗi dòng một mục)</label><textarea id="f_check"></textarea>
- <label>Link tham khảo</label><input id="f_l" placeholder="https://drive.google.com/..."></div>
+ <label>Ưu tiên</label><select id="f_p">${["Cao","Trung bình","Thấp"].map(x => `<option ${sel(E ? E.pr : "Trung bình", x)}>${x}</option>`).join("")}</select>
+ <label>Loại việc</label><select id="f_y">${TYPES.map(x => `<option ${sel(E?.ty, x)}>${x}</option>`).join("")}</select>
+ <label>Lặp lại</label><select id="f_r"><option value="">Không</option>${["Hằng ngày","Hằng tuần (thứ Hai)","Hằng tháng"].map(x => `<option ${sel(E?.rep, x)}>${x}</option>`).join("")}</select>
+ <label>Mô tả</label><textarea id="f_x" placeholder="Mục tiêu, đối tượng, kênh, yêu cầu">${E ? esc(E.desc) : ""}</textarea>
+ ${E ? "" : '<label for="f_check">Checklist (mỗi dòng một mục)</label><textarea id="f_check"></textarea>'}
+ <label>Link tham khảo</label><input id="f_l" placeholder="https://drive.google.com/..." value="${E ? esc(E.link || "") : ""}"></div>
  <div id="f_e" style="color:#c0392b;font-size:13px"></div>
- <div class="acts"><button class="btn pri" id="f_ok">Tạo task</button><button class="btn" id="f_c">Huỷ</button></div>`;
+ <div class="acts"><button class="btn pri" id="f_ok">${E ? "Lưu thay đổi" : "Tạo task"}</button><button class="btn" id="f_c">Huỷ</button></div>`;
   $("#ov").classList.add("on"); $("#f_c").onclick = closeDlg;
   $("#f_ok").onclick = async () => {
     const tt = $("#f_t").value.trim(); if (!tt) { $("#f_e").textContent = "Nhập tên task trước"; return; }
     const l = $("#f_l").value.trim(); if (l && !safeUrl(l)) { $("#f_e").textContent = "Link phải dùng http:// hoặc https://"; return; }
     const due = new Date($("#f_d").value);
     if (!Number.isFinite(due.getTime())) { $("#f_e").textContent = "Chọn hạn chót"; return; }
+    if (E) {
+      const patch = { b: $("#f_b").value, t: tt, ty: $("#f_y").value, a: $("#f_a").value, due: due.toISOString(), pr: $("#f_p").value, rep: $("#f_r").value, desc: $("#f_x").value, link: l };
+      try { await save(E, patch, "sửa thông tin task"); if (patch.a !== E.a) notify(`${P[me].n} giao cho ${P[patch.a].n}: "${tt}"`, E, [patch.a]); brand = patch.b; openTask(E.id); }
+      catch (e) { $("#f_e").textContent = "Không lưu được: " + (e.code || e.message); }
+      return;
+    }
     const todo = $("#f_check").value.split(/\r?\n/).map(line => line.trim()).filter(Boolean).map(newItem);
     const t = { b: $("#f_b").value, t: tt, ty: $("#f_y").value, a: $("#f_a").value, by: me, due: due.toISOString(), pr: $("#f_p").value, st: "todo", rep: $("#f_r").value, desc: $("#f_x").value, link: l, todo, cm: [], h: [[me, "tạo task", now()].join("|")], at: now() };
     try { const r = await addDoc(collection(db, "tasks"), t); brand = t.b; render(); closeDlg(); if (t.a !== me) notify(`${P[me].n} giao cho ${P[t.a].n}: "${t.t}"`, { id: r.id, ...t }, [t.a]); }
