@@ -452,6 +452,7 @@ function openTask(id, refresh) {
   openId = id; N.filter(n => n.t === id).forEach(n => readN(n.id));
   const adm = P[me].admin, lb = COLS.find(c => c[0] === t.st)?.[1] || "—", link = safeUrl(t.link), cap = safeUrl(t.capcut), kv = "";
   const run = t.aiRun?.status;
+  const xs = t.exportReq?.status;
   $("#dlg").innerHTML = `<h2>${esc(t.t)}</h2>
  <div class="meta" style="margin-bottom:10px">${av(t.a)} ${esc(nm(t.a))} · <span class="pill">${brandName(t.b)}</span><span class="pill">${esc(t.ty)}</span><span class="pill">${lb}</span>${dueTag(t)}${t.rep ? `<span class="pill">↻ ${esc(t.rep)}</span>` : ""}</div>
  <div class="row"><label>Người giao</label><div>${esc(nm(t.by))}</div><label>Hạn chót</label><div>${fmt(t.due)}</div><label>Ưu tiên</label><div>${esc(t.pr)}</div><label>Mô tả</label><div style="white-space:pre-wrap">${esc(t.desc) || "<i style='color:#998'>Chưa có</i>"}</div>${link ? `<label>Link</label><div><a href="${esc(link)}" target="_blank" rel="noopener">${esc(link)}</a></div>` : ""}</div>
@@ -465,6 +466,8 @@ function openTask(id, refresh) {
   <button class="btn" data-a="ping">🔔 Báo cả team</button>
   ${P[me].ai && (run === "queued" || run === "running") ? `<button class="btn" data-a="stopai">Dừng AI</button>` : ""}
   ${P[me].ai && t.st !== "done" && run !== "queued" && run !== "running" && (!t.ai || t.ai.wait || run === "done" || run === "cancel") ? `<button class="btn ai" data-a="rerun">${t.ai ? "Sửa prompt và chạy lại" : "Giao cho AI"}</button>` : ""}
+  ${t.st === "done" ? `<button class="btn ok" data-a="xpng">Xuất ảnh</button>` : ""}
+  ${t.st === "done" && P[me].ai ? `<button class="btn ai" data-a="xcanva">Xuất lên Canva</button>` : ""}
   ${adm || t.by === me ? `<button class="btn sm" data-a="edit">Sửa task</button>` : ""}
   ${adm ? `<button class="btn sm" data-a="del">Xoá</button>` : ""}
   <span class="sp"></span><button class="btn" data-a="close">Đóng</button></div>
@@ -547,6 +550,31 @@ async function act(t, a, root = $("#dlg")) {
     toast("Đã gửi lệnh dừng tới Mac."); openTask(t.id); return;
   }
   if (a === "edit") { newTask(t); return; }
+  if (a === "xpng") {
+    if ($("#xbox")) return;
+    const box = document.createElement("div"); box.id = "xbox"; box.className = "fixbox";
+    box.style.cssText = "background:#eaf6ee;border-radius:8px;padding:10px;margin-bottom:8px";
+    box.innerHTML = `<b style="font-size:13px">Xuất PNG chất lượng cao</b>
+      <div style="display:flex;flex-wrap:wrap;gap:12px;margin:8px 0">
+      <label><input type="checkbox" checked disabled style="width:auto"> 1:1 (1080×1080)</label>
+      <label><input type="checkbox" value="1080x1350" style="width:auto"> 4:5 (1080×1350)</label>
+      <label><input type="checkbox" value="1080x1920" style="width:auto"> 9:16 (1080×1920)</label>
+      <label><input type="checkbox" value="1920x1080" style="width:auto"> 16:9 (1920×1080)</label></div>
+      <button class="btn pri sm" id="xgo">Xuất</button>`;
+    $("#dlg").querySelector(".acts").after(box);
+    box.querySelector("#xgo").onclick = async () => {
+      const sizes = ["1080x1080", ...[...box.querySelectorAll("input[value]:checked")].map(i => i.value)];
+      try { await save(t, { exportReq: { status: "queued", sizes, by: me, at: now() } }, "yêu cầu xuất ảnh " + sizes.join(", ")); box.remove(); toast("Đã gửi yêu cầu xuất ảnh. Ảnh sẽ có trong mục Ảnh và file sau khoảng 1 phút (Mac cần đang bật)."); }
+      catch (e) { toast("Chưa gửi được: " + (e.code || e.message)); }
+    };
+    return;
+  }
+  if (a === "xcanva") {
+    const x = "XUẤT LÊN CANVA: thêm KV final đã duyệt của task này thành TRANG MỚI trong thiết kế Canva chung DAHdNLLmm7g (không tạo thiết kế mới), tách riêng ảnh nền, logo và từng khối chữ thành element riêng. Gửi link Canva vào bình luận task.";
+    try { await save(t, { aiRun: { status: "queued", engine: "auto", lane: "canva", prompt: x, at: now() }, ai: { ...(t.ai || {}), step: "Chờ Claude trên Mac đưa lên Canva", p: 2, wait: 0 } }, "yêu cầu xuất lên Canva"); toast("Đã giao Claude đưa KV lên Canva."); openTask(t.id); }
+    catch (e) { toast("Chưa gửi được: " + (e.code || e.message)); }
+    return;
+  }
   if (a === "del") { if (!confirmBox(t)) return; return; }
 }
 function confirmBox(t) {
