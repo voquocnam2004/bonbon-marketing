@@ -211,3 +211,8 @@ button, .btn { -webkit-appearance: none; appearance: none; color: var(--ink); fo
 #gara-form fieldset { margin: 10px 0 0; border: 1px solid var(--line); border-radius: 6px; }
 #gara-form fieldset label { display: inline-flex; gap: 4px; align-items: center; margin-inline-end: 12px; }
 #gara-form input[type="checkbox"] { width: auto; }
+
+@media (max-width: 740px) {
+  .ov { align-items: flex-start !important; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+  .dlg { height: auto !important; min-height: 100dvh; flex: none; }
+}
