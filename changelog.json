@@ -1,0 +1,67 @@
+[
+ {
+  "v": "1.7",
+  "date": "2026-12-09",
+  "items": [
+   "Thêm tab Giới thiệu: hướng dẫn, tính năng và nhật ký cập nhật",
+   "Phương Anh có quyền duyệt như Thảo Anh",
+   "Cửa sổ task không còn bị tràn trên iPhone"
+  ]
+ },
+ {
+  "v": "1.6",
+  "date": "2026-12-09",
+  "items": [
+   "Template KV chuẩn (VR-GARA, BB-APP, BB-SO) với font VETC Sans và logo đúng cỡ",
+   "Form \"Gara mới → xuất KV\": điền thông tin là có KV, không cần AI",
+   "Giao cho AI có 2 làn: Template nhanh và Sáng tạo (3 concept nháp)",
+   "Sửa được thông tin task sau khi tạo",
+   "Luật KV: chỉ xe Volvo, Geely, Lynk & Co màu sơn thật; không đánh số 01/04"
+  ]
+ },
+ {
+  "v": "1.5",
+  "date": "2026-12-09",
+  "items": [
+   "Thông báo đẩy lên iPhone kể cả khi tắt app",
+   "Nút Dừng AI và chế độ Nháp nhanh / Chuẩn",
+   "Sửa được câu trả lời đã gửi cho agent",
+   "Đính kèm font, PDF, zip, video, file Office (tối đa 10MB)"
+  ]
+ },
+ {
+  "v": "1.4",
+  "date": "2026-12-09",
+  "items": [
+   "Checklist trong task",
+   "Gắn @tên trong bình luận để báo đúng người",
+   "Tab Lịch tuần",
+   "Tìm kiếm không dấu và bộ lọc theo loại việc, ưu tiên, người làm, hạn chót"
+  ]
+ },
+ {
+  "v": "1.3",
+  "date": "2026-12-09",
+  "items": [
+   "Tải ảnh chất lượng cao lên task (tối đa 10MB/ảnh)",
+   "Claude trên Mac tự nhận việc khi bấm Giao cho AI",
+   "App chạy ổn định trên iPhone khi thêm vào Màn hình chính"
+  ]
+ },
+ {
+  "v": "1.2",
+  "date": "2026-12-08",
+  "items": [
+   "Văn phòng 3D bản đồ Việt Nam và trang Duyệt",
+   "Câu hỏi của agent và ô trả lời cho cả team"
+  ]
+ },
+ {
+  "v": "1.0",
+  "date": "2026-12-08",
+  "items": [
+   "Ra mắt: đăng nhập Google cho 3 thành viên",
+   "Bảng task theo 2 thương hiệu, bình luận, lịch sử, thông báo trong app"
+  ]
+ }
+]

@@ -8,7 +8,7 @@ const fb = initializeApp(firebaseConfig), auth = getAuth(fb), db = getFirestore(
 const P = {
   nam: { n: "Quốc Nam", e: "voquocnam2004@gmail.com", c: "#c0392b", admin: 1, ai: 1 },
   ta: { n: "Thảo Anh", e: "thaoanhtruong2001@gmail.com", c: "#2f5d8a", admin: 1 },
-  pa: { n: "Phương Anh", e: "phuonganh121904@gmail.com", c: "#8e5ea2" }
+  pa: { n: "Phương Anh", e: "phuonganh121904@gmail.com", c: "#8e5ea2", admin: 1 }
 };
 const byEmail = e => Object.keys(P).find(k => P[k].e === e);
 const COLS = [["todo", "Cần làm", "#9b8b6e"], ["doing", "Đang làm", "#d9a521"], ["review", "Chờ duyệt", "#c0392b"], ["done", "Done", "#1E7443"]];
@@ -379,11 +379,11 @@ async function save(t, patch, x) { try { await updateDoc(doc(db, "tasks", t.id),
 
 async function move(id, st) {
   const t = T.find(x => x.id === id); if (!t || t.st === st) return;
-  if ((st === "done" || t.st === "done") && !P[me].admin) { toast("Chỉ Thảo Anh hoặc Quốc Nam được chuyển vào hoặc ra khỏi Done. Hãy gửi sang Chờ duyệt."); return; }
+  if ((st === "done" || t.st === "done") && !P[me].admin) { toast("Chỉ người có quyền duyệt được chuyển vào hoặc ra khỏi Done. Hãy gửi sang Chờ duyệt."); return; }
   const lb = COLS.find(c => c[0] === st)[1];
   const patch = { st }; if (st === "done") patch.doneAt = now();
   await save(t, patch, "chuyển sang " + lb);
-  if (st === "review") notify(`${P[me].n} gửi "${t.t}" chờ duyệt`, t, ["nam", "ta"]);
+  if (st === "review") notify(`${P[me].n} gửi "${t.t}" chờ duyệt`, t, ["nam", "ta", "pa"]);
   if (st === "done") notify(`${P[me].n} duyệt Done: "${t.t}"`, t, ["nam", "ta", "pa"]);
 }
 
@@ -614,6 +614,7 @@ function selectView(next) {
   }
   if (next === "review") renderReview();
   if (next === "office") openOffice();
+  if (next === "intro") import("./intro.js").then(m => m.renderIntro($("#view-intro"))).catch(() => {});
   $("#task-tools").hidden = next !== "board" && next !== "calendar";
   if (next === "board" || next === "calendar") render();
 }

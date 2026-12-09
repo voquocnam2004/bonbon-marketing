@@ -216,3 +216,5 @@ button, .btn { -webkit-appearance: none; appearance: none; color: var(--ink); fo
   .ov { align-items: flex-start !important; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
   .dlg { height: auto !important; min-height: 100dvh; flex: none; }
 }
+
+.intro{max-width:760px;margin:0 auto;padding:12px 16px 40px;line-height:1.6}.intro h2{margin:0 0 6px;color:var(--dgreen)}.intro h3{margin:0 0 6px}.intro ul{margin:4px 0 8px;padding-left:20px}
