@@ -642,6 +642,7 @@ function selectView(next) {
   }
   if (next === "review") renderReview();
   if (next === "office") openOffice();
+  if (next === "tools") import("./tools.js").then(m => m.renderTools($("#view-tools"))).catch(() => { $("#view-tools").textContent = "Không tải được Mini tools. Tải lại trang để thử lại."; });
   if (next === "intro") import("./intro.js").then(m => m.renderIntro($("#view-intro"))).catch(() => {});
   $("#task-tools").hidden = next !== "board" && next !== "calendar";
   if (next === "board" || next === "calendar") render();
