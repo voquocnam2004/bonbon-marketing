@@ -25,7 +25,7 @@ window.addEventListener("message", e => {
 
 function doneText(s) {
   return `Xong ${s.ok}/${s.posts} bài${s.failed ? `, ${s.failed} bài lỗi` : ""}${s.stopped ? " (đã dừng giữa chừng)" : ""}. ` +
-    `${s.people} người bình luận; gửi ${s.requested} người mới vào Organic, ${s.existing} đã có, ${s.manual} cần đối chiếu tay.`;
+    `${s.people} người bình luận; gửi ${s.requested} người mới vào Organic, ${s.existing} đã có, ${s.manual} cần đối chiếu tay.` + (s.profiles ? ` Đã xem ${s.profiles} trang cá nhân: ${s.gara || 0} là gara, ${s.locked || 0} khóa trang.` : '');
 }
 let statusText = "", progress = null;
 function setStatus(t, p = null) { statusText = t; progress = p; const el = root?.querySelector("#org-status"); if (el) { el.textContent = t; root.querySelector("#org-bar").style.width = p == null ? "0" : Math.round(p * 100) + "%"; } }
@@ -48,7 +48,7 @@ function render() {
    <article class="tool-card">
     <header class="tool-head">
      <div><h3>Thu thập bình luận Organic</h3>
-      <p class="review-muted">Tự mở từng bài trong ORGANIC_POST (30 ngày gần nhất), thu thập người bình luận và SĐT, rồi gửi người mới vào sheet Organic. Sheet tự bỏ người đã có.</p></div>
+      <p class="review-muted">Tự mở từng bài trong ORGANIC_POST (30 ngày gần nhất), thu thập người bình luận và SĐT, xem tối đa 30 trang cá nhân mỗi lượt (Giới thiệu + 5 bài gần nhất) để lấy tên gara, địa chỉ, SĐT, rồi gửi người mới vào sheet Organic. Sheet tự bỏ người đã có.</p></div>
      <span class="pill ${ext.present ? (ext.configured ? "ok" : "warn") : "bad"}">${ext.present ? (ext.configured ? "Tiện ích " + esc(ext.version) + " sẵn sàng" : "Tiện ích chưa nối Sheet") : "Chưa thấy tiện ích"}</span>
     </header>
     ${ext.present ? "" : `<p class="fixbox">Mở app bằng Chrome trên máy đã cài tiện ích <b>BonBon Organic 0.5</b> trở lên (chrome://extensions → Tải lại), rồi tải lại trang này.</p>`}
@@ -62,8 +62,8 @@ function render() {
     <div class="tool-bar"><i id="org-bar" style="width:${progress == null ? 0 : Math.round(progress * 100)}%"></i></div>
     <p id="org-status" role="status">${esc(statusText || (last ? "Lần chạy gần nhất " + fmt(last.summary?.finishedAt) + ": " + doneText(last.summary) : "Chưa chạy lần nào."))}</p>
     ${data.note ? `<p class="review-muted">${esc(data.note)}</p>` : ""}
-    ${data.rows?.length ? `<table class="tool-table"><thead><tr><th>Bài</th><th>Người bình luận</th><th>Có SĐT</th><th>Gửi mới</th><th>Ghi chú</th></tr></thead><tbody>
-     ${data.rows.map(r => `<tr class="${r.ok ? "" : "err"}"><td><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.label)}</a></td><td>${r.people ?? "—"}</td><td>${r.phones ?? "—"}</td><td>${r.requested ?? (r.ok ? 0 : "—")}</td><td>${esc(r.ok ? (r.reason || "") + (r.manual ? ` · ${r.manual} cần đối chiếu` : "") : r.error)}</td></tr>`).join("")}
+    ${data.rows?.length ? `<table class="tool-table"><thead><tr><th>Bài</th><th>Người bình luận</th><th>Có SĐT</th><th>Gửi mới</th><th>Gara</th><th>Ghi chú</th></tr></thead><tbody>
+     ${data.rows.map(r => `<tr class="${r.ok ? "" : "err"}"><td><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.label)}</a></td><td>${r.people ?? "—"}</td><td>${r.phones ?? "—"}</td><td>${r.requested ?? (r.ok ? 0 : "—")}</td><td>${r.gara ?? "—"}</td><td>${esc(r.ok ? (r.reason || "") + (r.manual ? ` · ${r.manual} cần đối chiếu` : "") : r.error)}</td></tr>`).join("")}
     </tbody></table>` : ""}
    </article>
   </div>`;
