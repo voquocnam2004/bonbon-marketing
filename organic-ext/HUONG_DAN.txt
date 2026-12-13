@@ -60,3 +60,9 @@ QUYỀN VÀ DỮ LIỆU
 
 KIỂM CHỨNG
 30 kiểm tra mô phỏng cho định danh, loại người đăng, chống trùng, ánh xạ đúng Post, ngăn gửi danh sách cũ, xác nhận trước khi ghi, không lộ mã kết nối cho content script và giới hạn đường dẫn kết nối. Kiểm tra cú pháp JavaScript và manifest qua. Bộ Apps Script kết nối được giữ nguyên từ bản app đã kiểm tra mô phỏng riêng; chưa triển khai hoặc sửa Google Sheet trong lần xây tiện ích này. Chưa cài thử trong Chrome hoặc đọc bài Facebook thực tế.
+
+BẢN 0.8 — DỌN DỮ LIỆU RÁC (chạy tay trong Apps Script, bridge 0.5; làm trên bản sao Sheet trước)
+Thứ tự: bonbonOrganicKiemTra (đếm trước) -> bonbonDonRacXemTruoc -> bonbonDonRac -> bonbonAnDanhXemTruoc -> bonbonAnDanhXoa -> bonbonTenRacXemTruoc (chỉ liệt kê) -> bonbonOrganicKiemTra (đếm sau).
+- Hàm dọn chỉ đụng dòng do tiện ích nhập (có dấu nguồn commentImport) và chưa sang MKT LEAD (cột S rỗng), cột M không TRUE. Dòng khác được liệt kê "xử lý tay".
+- bonbonAnDanhXoa chỉ xoá dòng ẩn danh KHÔNG SĐT và các cột D, G, H, I, J, K, Y đều trống.
+- Sau khi xoá dòng, sổ liên kết có thể báo ORGANIC_MISSING nếu dòng đó đã có trong sổ. Runtime 8.6 không có hàm dọn sổ riêng: chạy bonbonOrganicCanhBaoLienKet để xem cảnh báo, bonbonOrganicReconcile để đối soát; không sửa sổ tay. Vì hàm dọn chỉ xoá dòng chưa sang MKT LEAD nên thường không phát sinh cảnh báo.

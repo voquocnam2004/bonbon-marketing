@@ -53,15 +53,23 @@
   }
   // Tài khoản ẩn danh trong nhóm Facebook: chỉ giữ khi bình luận có số điện thoại.
   const ANON=/^(người tham gia ẩn danh|thành viên ẩn danh|người dùng ẩn danh|ẩn danh|anonymous( participant| member| user)?|người dùng facebook|facebook user)$/i;
-  function isAnonymous(name){return ANON.test(String(name||'').replace(/\s+/g,' ').trim());}
+  // Bí danh nhóm Facebook dạng TínhTừDanhTừ+số (vd YellowCranberry5147): chỉ là ẩn danh khi link hồ sơ KHÔNG phải link vanity (facebook.com/<tên>) hoặc không có link.
+  const ANON_ALIAS=/^[A-Z][a-z]+(?:[A-Z][a-z]+)+\d{2,5}$/;
+  function isVanityUrl(url){let u;try{u=new URL(url);}catch{return false;}const p=u.pathname.split('/').filter(Boolean);return p.length===1&&/^[a-z\d._-]+$/i.test(p[0])&&!/^\d+$/.test(p[0])&&p[0]!=='profile.php'&&!reserved.has(p[0].toLowerCase());}
+  function isAnonymous(name,url){const s=String(name||'').replace(/\s+/g,' ').trim();return ANON.test(s)||(ANON_ALIAS.test(s)&&!(url&&isVanityUrl(url)));}
+  // Nhãn trợ năng của Facebook không phải tên người (tên chữ không-Latin vẫn hợp lệ).
+  const JUNK_NAME=/^(?:online status indicator|status indicator|active now|active|online|offline|dang hoat dong|hoat dong .* truoc|active .* ago|verified account|tai khoan da xac minh|da xac minh|profile picture|anh dai dien)$/;
+  const foldName=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').toLowerCase().replace(/\s+/g,' ').trim();
+  function isJunkName(name){const f=foldName(name);return !f||JUNK_NAME.test(f);}
+  function pickName(cands){for(const c of cands||[])for(const line of String(c==null?'':c).split('\n')){const t=line.replace(/\s+/g,' ').trim();if(t.length>=2&&t.length<=200&&!isJunkName(t))return t;}return '';}
   function uniquePeople(rows,ownerUrl){
     const owner=profileKey(ownerUrl);if(!owner)throw Error('Chọn/nhập link hồ sơ người đăng bài trước khi lọc.');
     const out=new Map(),stats={observed:rows.length,owner:0,duplicates:0,unidentified:0,anonymous:0};
-    for(const row of rows){const name=String(row.name||'').replace(/\s+/g,' ').trim().slice(0,200),key=profileKey(row.profile_url);if(!key||!name){stats.unidentified++;continue;}if(key===owner){stats.owner++;continue;}const phones=phoneNumbers(row.comment_text);let shown=name;if(isAnonymous(name)){if(!phones.length){stats.anonymous++;continue;}shown='Ẩn danh ('+phones[0]+')';}if(out.has(key)){stats.duplicates++;const existing=out.get(key);existing.phones=[...new Set([...existing.phones,...phones])];continue;}out.set(key,{name:shown,profile_url:profileUrl(key),author_key:key,phones});}
+    for(const row of rows){const name=String(row.name||'').replace(/\s+/g,' ').trim().slice(0,200),key=profileKey(row.profile_url);if(!key||!name){stats.unidentified++;continue;}if(key===owner){stats.owner++;continue;}const phones=phoneNumbers(row.comment_text);let shown=name;if(isAnonymous(name,row.profile_url)){if(!phones.length){stats.anonymous++;continue;}shown='Ẩn danh ('+phones[0]+')';}if(out.has(key)){stats.duplicates++;const existing=out.get(key);existing.phones=[...new Set([...existing.phones,...phones])];continue;}out.set(key,{name:shown,profile_url:profileUrl(key),author_key:key,phones});}
     return {people:[...out.values()],stats};
   }
   function csv(people,post){const safe=v=>/^[\s]*[=+\-@]/.test(v)?"'"+v:v;const q=v=>'"'+safe(String(v)).replaceAll('"','""')+'"';return '\ufeff'+[['Tên KH','Post','SĐT trong bình luận','Link hồ sơ','Mã người Facebook'],...people.map(x=>[x.name,post,(x.phones||[]).join(' / '),x.profile_url,x.author_key])].map(r=>r.map(q).join(',')).join('\r\n');}
   function validEndpoint(value){try{const u=new URL(value);return u.protocol==='https:'&&u.hostname==='script.google.com'&&!u.username&&!u.password&&!u.search&&!u.hash&&/^\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(u.pathname);}catch{return false;}}
-  const api={isAnonymous,profileKey,profileUrl,postIdentity,comparePosts,uniquePeople,commentText,phoneNumbers,rememberComment,csv,validEndpoint};
+  const api={isAnonymous,isJunkName,pickName,profileKey,profileUrl,postIdentity,comparePosts,uniquePeople,commentText,phoneNumbers,rememberComment,csv,validEndpoint};
   root.BBOrganicCore=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

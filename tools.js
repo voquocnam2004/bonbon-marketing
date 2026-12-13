@@ -1,5 +1,5 @@
 // Tab Mini tools — điều khiển tiện ích Chrome BonBon Organic qua app-bridge.js.
-const MIN_EXT = "0.7.0";
+const MIN_EXT = "0.8.0";
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const KEY = "bb-organic-last";
 let root, ext = { present: false, version: "", configured: false, auto: { enabled: false, next: null, lastAuto: null }, full: null }, running = false, rows = [], plan = null, jobIds = [], pinger = null, syncingOnError = false;
@@ -182,7 +182,7 @@ function render() {
       <p class="review-muted">Tự mở từng bài trong ORGANIC_POST, thu thập người bình luận và SĐT, xem trang cá nhân (Giới thiệu + 5 bài gần nhất) để lấy tên gara, địa chỉ, SĐT, rồi gửi người mới hoặc bổ sung thông tin vào sheet Organic. Chế độ 30 ngày chỉ xử lý bình luận mới và tối đa 30 trang cá nhân mỗi lượt; Quét toàn bộ chạy tất cả bài, không giới hạn trang cá nhân và lưu tiến độ theo bài. Sheet tự bỏ người đã có và danh sách loại trừ seeding.</p></div>
      <span class="pill ${pillClass}">${esc(pillText)}</span>
     </header>
-    ${ext.present ? "" : `<p class="fixbox">Mở app bằng Chrome trên máy đã cài tiện ích <b>BonBon Organic 0.7</b> trở lên (chrome://extensions → Tải lại), rồi tải lại trang này.</p>`}
+    ${ext.present ? "" : `<p class="fixbox">Mở app bằng Chrome trên máy đã cài tiện ích <b>BonBon Organic 0.8</b> trở lên (chrome://extensions → Tải lại), rồi tải lại trang này.</p>`}
     ${ext.present && !extOk ? `<p class="fixbox">Tiện ích đang cài bản <b>${esc(ext.version || "cũ")}</b>, cần cập nhật lên <b>BonBon Organic ${esc(MIN_EXT)}</b> trở lên (chrome://extensions → Tải lại), rồi tải lại trang này.</p>` : ""}
     ${extOk && !ext.configured ? `<p class="fixbox">Tiện ích chưa có URL Apps Script và mã kết nối. <button class="btn sm" id="org-opt">Mở Kết nối Sheet</button></p>` : ""}
     <div class="tool-actions">

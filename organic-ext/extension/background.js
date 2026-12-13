@@ -8,7 +8,7 @@ const APP_ORIGINS = ['https://bonbon-marketing-651e0.web.app', 'https://bonbon-m
 const FB_HOSTS = ['www.facebook.com', 'facebook.com', 'm.facebook.com', 'web.facebook.com'];
 const AUTO_ALARM = 'bb-auto';
 const AUTO_GRACE_MS = 600000;
-const MIN_BRIDGE_VERSION = '0.4';
+const MIN_BRIDGE_VERSION = '0.5';
 const PROFILE_MAX_PER_RUN = 30;
 const ports = new Set();
 
@@ -417,7 +417,7 @@ async function enrichPeople(tabId, people, budget, totalDoneBefore, post, errors
       await chrome.tabs.update(tabId, { url: p.profile_url, active: true });
       await waitLoaded(tabId);
       await sleep(2500);
-      await chrome.scripting.executeScript({ target: { tabId }, files: ['core.js', 'profile.js'] });
+      await chrome.scripting.executeScript({ target: { tabId }, files: ['core.js', 'filters.js', 'profile.js'] });
       const [r] = await chrome.scripting.executeScript({
         target: { tabId },
         func: o => globalThis.BBOrganicProfile.run(o),
@@ -525,7 +525,7 @@ async function executeRun({ mode = 'recent', days = 30, resume = false, trigger 
     broadcast({ type: 'progress', phase: 'list', msg: 'Đang tải danh sách bài từ Sheet…' });
     const list = await bridge('listPosts');
     if (!list.version || cmpVer(list.version, MIN_BRIDGE_VERSION) < 0) {
-      throw Error('Cần triển khai Bridge 0.4 (Apps Script) trước.');
+      throw Error('Cần triển khai Bridge 0.5 (Apps Script) trước.');
     }
     const excluded = new Set(list.excluded || []);
     const stored = await chrome.storage.local.get(['bbSeen', 'bbFull', 'bbFails']);

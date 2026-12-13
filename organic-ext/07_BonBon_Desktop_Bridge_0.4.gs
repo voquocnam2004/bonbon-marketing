@@ -69,21 +69,28 @@ function bbDesktopOwners_(sheet,count){
   }
   const result=new Map();found.forEach((urls,name)=>{if(urls.size===1)result.set(name,[...urls.values()][0]);});return result;
 }
+// Chuẩn hoá tên để so lỏng: bỏ hậu tố trong ngoặc, bỏ dấu, không phân biệt hoa thường, gộp khoảng trắng.
+function bbSeedingNameKey_(s){
+  const t=bb7Text(s).replace(/[(（\[][^)）\]]*[)）\]]/g,' ');
+  return bbAddrFold_(t).replace(/[^a-z0-9]+/g,' ').replace(/\s+/g,' ').trim();
+}
 function bbDesktopSeeding_(ss){
   const sh=ss.getSheetByName('LOAI_TRU_SEEDING');
-  if(!sh||sh.getLastRow()<2)return {keys:new Set(),warnings:[],rows:[]};
+  if(!sh||sh.getLastRow()<2)return {keys:new Set(),names:new Set(),entries:[],warnings:[],rows:[]};
   const count=sh.getLastRow()-1,vals=sh.getRange(2,1,count,2).getDisplayValues();
   const rangeB=sh.getRange(2,2,count,1),rich=typeof rangeB.getRichTextValues==='function'?rangeB.getRichTextValues():[];
-  const keys=new Set(),warnings=[],rows=[];
+  const keys=new Set(),names=new Set(),entries=[],warnings=[],rows=[];
   for(let i=0;i<count;i++){
     const name=bb7Text(vals[i][0]),disp=bb7Text(vals[i][1]),text=rich[i]&&rich[i][0];
+    const norm=bbSeedingNameKey_(name);if(norm)names.add(norm);
     const urls=new Set();if(disp)urls.add(disp);
     if(text){const full=text.getLinkUrl();if(full)urls.add(full);if(typeof text.getRuns==='function')text.getRuns().forEach(run=>{const url=run.getLinkUrl();if(url)urls.add(url);});}
     const found=[];for(const url of urls){const k=bbDesktopProfile_(url);if(k&&!found.includes(k))found.push(k);}
+    if(norm)entries.push({row:i+2,name,norm,keys:found.slice()});
     if(found.length){found.forEach(key=>{keys.add(key);rows.push({row:i+2,name,key});});}
     else if(name||disp||urls.size){warnings.push('Dòng '+(i+2)+(name?' ('+name+')':'')+': không đọc được link Facebook.');}
   }
-  return {keys,warnings,rows};
+  return {keys,names,entries,warnings,rows};
 }
 function bbDesktopPhones_(value){
   if(value==null)return [];if(!Array.isArray(value)||value.length>20)throw Error('Danh sách SĐT chưa hợp lệ.');
@@ -241,10 +248,11 @@ function bbDesktopAction_(ss,body){
 }
 function bbDesktopSeedingPlan_(ss){
   const seeding=bbDesktopSeeding_(ss),raw=bb82ReadRaw(ss);
-  const matchedRows=[],willDelete=[],skipped=[];
+  const matchedRows=[],willDelete=[],skipped=[],nameMatches=[];
   for(const r of raw.records){
     const origin=r.snap&&r.snap.commentImport;
-    if(!origin||!origin.authorKey||!seeding.keys.has(origin.authorKey))continue;
+    // Dòng KHÔNG khớp mã seeding (kể cả có commentImport với mã fbid khác link vanity): chỉ đối chiếu theo tên, KHÔNG đưa vào willDelete.
+    if(!origin||!origin.authorKey||!seeding.keys.has(origin.authorKey)){const nm=bb7Text(r.v[2]),nk=bbSeedingNameKey_(nm);if(nk&&seeding.names.has(nk)){const item={row:r.row,name:nm,post:bb7Text(r.v[1]),authorKey:(origin&&origin.authorKey)||''};nameMatches.push(item);matchedRows.push({...item,state:'NAME_MATCH_MANUAL'});}continue;}
     const name=bb7Text(r.v[2]),authorKey=origin.authorKey,reasons=[];
     if(bb7Text(r.v[18]))reasons.push('đã sang MKT LEAD ('+bb7Text(r.v[18])+')');
     if(r.v[12]===true)reasons.push('cột M là TRUE');
@@ -257,14 +265,29 @@ function bbDesktopSeedingPlan_(ss){
       willDelete.push({row:r.row,name,authorKey,recordId:r.noteId});
     }
   }
-  return {raw:raw.raw,seedingKeys:[...seeding.keys],matchedRows,willDelete,skipped};
+  return {raw:raw.raw,seedingKeys:[...seeding.keys],matchedRows,willDelete,skipped,nameMatches};
 }
 function bonbonSeedingXemTruoc(){
   bb8Owner();
   const ss=SpreadsheetApp.openById(BB8.sourceId),plan=bbDesktopSeedingPlan_(ss);
-  const report={seedingKeys:plan.seedingKeys,matchedRows:plan.matchedRows,willDelete:plan.willDelete,skipped:plan.skipped};
+  const report={seedingKeys:plan.seedingKeys,matchedRows:plan.matchedRows,willDelete:plan.willDelete,skipped:plan.skipped,nameMatches:plan.nameMatches};
   console.log(JSON.stringify(report));
   return report;
+}
+// Chạy tay, chỉ đọc: vì sao tên seeding không khớp dòng nào trong MKT LEAD_ORGANIC.
+function bonbonSeedingChanDoan(){
+  bb8Owner();
+  const ss=SpreadsheetApp.openById(BB8.sourceId),seeding=bbDesktopSeeding_(ss),raw=bb82ReadRaw(ss);
+  const recs=raw.records.map(r=>{const o=r.snap&&r.snap.commentImport,name=bb7Text(r.v[2]);return {row:r.row,name,norm:bbSeedingNameKey_(name),words:bbSeedingNameKey_(name).split(' ').filter(w=>w.length>=2),authorKey:(o&&o.authorKey)||'',post:bb7Text(r.v[1])};}).filter(x=>x.norm);
+  const byKey=new Map();recs.forEach(x=>{if(x.authorKey)byKey.set(x.authorKey,x.row);});
+  console.log(JSON.stringify({seedingRows:seeding.entries.length,seedingKeys:seeding.keys.size,organicRows:recs.length,organicRowsCoMaFacebook:recs.filter(x=>x.authorKey).length,canhBao:seeding.warnings}));
+  for(const e of seeding.entries){
+    const ws=e.norm.split(' ').filter(w=>w.length>=2);
+    const cands=recs.map(x=>{const shared=ws.filter(w=>x.words.includes(w)).length,contain=x.norm.includes(e.norm)||e.norm.includes(x.norm);return {x,score:shared+(contain?2:0),shared,contain};})
+      .filter(c=>c.contain||c.shared>=2).sort((a,b)=>b.score-a.score).slice(0,5)
+      .map(c=>({row:c.x.row,name:c.x.name,authorKey:c.x.authorKey,post:c.x.post,chungTu:c.shared,chuaNhau:c.contain}));
+    console.log(JSON.stringify({seedingRow:e.row,ten:e.name,tenChuanHoa:e.norm,ma:e.keys,maCoTrongOrganic:e.keys.map(k=>byKey.has(k)?byKey.get(k):false),tenKhopChinhXac:recs.filter(x=>x.norm===e.norm).map(x=>x.row),gan:cands}));
+  }
 }
 function bonbonSeedingXoa(){
   bb8Owner();

@@ -22,8 +22,13 @@
     const rows = [];
     for (const card of root.querySelectorAll('[role="article"]')) {
       if (!visible(card) || !isComment(card)) continue;
-      const author = directLinks(card).find(a => visible(a) && C.profileKey(a.href) && a.innerText?.trim());
-      if (author) { const name = author.innerText.split('\n')[0].trim(); if (name) rows.push({ name, profile_url: author.href, comment_text: C.commentText(card, author, document, isComment) }); }
+      // Mọi link hồ sơ trong thẻ: chọn link có tên thật (bỏ nhãn trợ năng như "Online status indicator").
+      let author = null, name = '';
+      for (const a of directLinks(card).filter(a => C.profileKey(a.href))) {
+        const n = C.pickName([a.getAttribute('aria-label'), a.innerText, a.textContent]);
+        if (n && (!author || visible(a) && !visible(author))) { author = a; name = n; if (visible(a)) break; }
+      }
+      if (author) rows.push({ name, profile_url: author.href, comment_text: C.commentText(card, author, document, isComment) });
     }
     return rows;
   }

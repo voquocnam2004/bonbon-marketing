@@ -27,3 +27,18 @@ Gemini lỗi: 0 lần. Tỷ lệ việc: Claude 3 / Gemini 3 (khối lượng co
 
 ## Sửa nhỏ L4 + L6
 [13/12] ensureAutoAlarm (luôn đặt lượt kế, ghi lastAuto khi tải lại sau giờ hẹn) + thêm gợi ý "Chạy Đối soát Organic trong Sheet rồi chạy lại." vào 3 thông báo lệch dòng của bridge → Claude → nhẹ → sửa vài dòng, nhanh hơn viết đặc tả giao Gemini; Gemini lỗi: 0.
+
+[13/12] Bridge: dòng nhập tay không có commentImport khớp tên LOAI_TRU_SEEDING → NAME_MATCH_MANUAL + nameMatches trong bonbonSeedingXemTruoc (không xoá) → Claude → nhẹ → vài dòng, tự làm nhanh hơn; Gemini lỗi: 0
+
+[13/12] Bridge: so tên seeding lỏng (bỏ dấu/ngoặc/hoa thường) cho mọi dòng chưa khớp mã + hàm chạy tay bonbonSeedingChanDoan() (chỉ đọc) → Claude → nhẹ → sửa vài chục dòng, tự làm nhanh hơn; Gemini lỗi: 0
+
+## 0.8 (13/12/2026)
+[13/12] Đặc tả DAC-TA-0.8.md, tests/filters.test.js, kiểm diff, đồng bộ sang planner/organic → Claude → vừa → cần hiểu dữ liệu thật, viết luật và kiểm
+[13/12] extension 0.8 (filters.js, profile.js, core.js, auto.js, manifest, tools.js) → giao Gemini (gem.sh vua), treo 25+ phút không ra file, đã dừng → Claude làm thay (ghi lý do) → vừa
+[13/12] Bridge 0.5 (bộ lọc 2 lớp + 6 hàm dọn/kiểm tra Apps Script) → giao Gemini (gem.sh max), treo 25+ phút không ra file, đã dừng → Claude làm thay (ghi lý do) → nặng
+Tỷ lệ 0.8: Claude ~100% / Gemini 0% (2 lần gọi song song đều treo, chưa thử lần 2 do thời gian; Gemini lỗi: 2 lệnh)
+
+## 0.8 vá sau QA (13/12)
+[13/12] Vá bridge 0.5 (B1 địa chỉ âm tính, B2 dọn theo mẫu rác, N2, N3, N4, nhỏ) → giao Gemini (gem.sh vua, đơn lẻ, 15 phút) treo không ghi file, đã dừng → Claude làm thay → vừa
+[13/12] Vá extension (filters.js N1 từ khoá, core.js N3 vanity) + test mới + HUONG_DAN/DAC-TA mục 6 (N5) → Claude → vừa → cần hiểu ca QA đo
+Tỷ lệ cả đợt 0.8: Claude ~100% / Gemini 0% (3 lệnh Gemini đều treo, không ra file).

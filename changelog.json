@@ -1,5 +1,12 @@
 [
  {
+  "v": "2.0",
+  "date": "2026-12-13",
+  "items": [
+   "Organic 0.8: tên gara/địa chỉ chỉ lấy từ Giới thiệu hoặc tên Trang, lọc rác; nhận diện bí danh ẩn danh nhóm; sửa tên 'Online status indicator'; hàm dọn dữ liệu cũ (cần tiện ích 0.8 + Bridge 0.5)"
+  ]
+ },
+ {
   "v": "1.9",
   "date": "2026-12-13",
   "items": [
