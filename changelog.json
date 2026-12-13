@@ -1,5 +1,12 @@
 [
  {
+  "v": "1.9",
+  "date": "2026-12-13",
+  "items": [
+   "Mini tools: Quét toàn bộ có lưu tiến độ, lịch tự động 9:00/12:00/15:00 thứ 2–6, loại trừ seeding, báo lỗi chi tiết (cần tiện ích BonBon Organic 0.7 + Bridge 0.4)"
+  ]
+ },
+ {
   "v": "1.8",
   "date": "2026-12-11",
   "items": [

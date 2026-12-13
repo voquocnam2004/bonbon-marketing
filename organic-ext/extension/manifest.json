@@ -1,0 +1,42 @@
+{
+  "manifest_version": 3,
+  "name": "BonBon Organic — Bình luận thành khách",
+  "version": "0.7.0",
+  "description": "Thu thập người bình luận, SĐT và thông tin gara trên trang cá nhân; hỗ trợ quét toàn bộ có lưu tiến độ và chạy tự động theo lịch 9:00/12:00/15:00 thứ 2–6 từ tab Mini tools của app Bonbon Marketing.",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage",
+    "power",
+    "alarms"
+  ],
+  "host_permissions": [
+    "https://www.facebook.com/*",
+    "https://web.facebook.com/*",
+    "https://m.facebook.com/*"
+  ],
+  "optional_host_permissions": [
+    "https://script.google.com/*",
+    "https://script.googleusercontent.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://bonbon-marketing-651e0.web.app/*",
+        "https://bonbon-marketing-651e0.firebaseapp.com/*"
+      ],
+      "js": [
+        "app-bridge.js"
+      ],
+      "run_at": "document_start"
+    }
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "BonBon Organic — mở bảng thu thập"
+  },
+  "options_page": "options.html",
+  "minimum_chrome_version": "110"
+}

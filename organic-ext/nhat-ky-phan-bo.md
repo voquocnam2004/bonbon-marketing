@@ -1,0 +1,29 @@
+# Nhật ký phân bổ — BonBon Organic 0.7 (13/12/2026)
+
+[13/12 15:15] Viết DAC-TA-0.7.md + tiêu chí chấp nhận → Claude (automation-sheets) → vừa → cần hiểu quyết định, hợp đồng giữa bridge/tiện ích/app
+[13/12 15:18] tests/schedule.test.js (25 test hàm thuần) + organic/package.json (commonjs) → Claude → nhẹ → kiểm tra độc lập với Gemini
+[13/12 15:19] Bridge 07_BonBon_Desktop_Bridge_0.4.gs → Gemini (`gem.sh vua`, hydrogen-high) → vừa → Apps Script quen theo đặc tả
+[13/12 15:19] Tiện ích extension/ (schedule.js, background.js, manifest 0.7.0, app-bridge.js, content.js chuỗi phiên bản) → Gemini (`gem.sh max`, neon-high) → nặng → tính năng mới, lịch + tiến độ + lỗi
+[13/12 15:19] app/tools.js → Gemini (`gem.sh vua`) → vừa → UI theo giao thức đã chốt
+[13/12 15:3x] Đọc diff Gemini, `node --check`, chạy test, sửa 1 chỗ: bài lỗi ở "Quét toàn bộ" không đánh dấu xong để "Chạy tiếp" thử lại → Claude → nhẹ → kiểm tra/duyệt
+Gemini lỗi: 0 lần. Tỷ lệ việc: Claude 3 / Gemini 3 (khối lượng code: Gemini ~95%).
+
+## Sửa lần 1 sau QA (N1–N12, bỏ N8)
+[13/12] Mục 8 DAC-TA-0.7 + test doneKeys/mergeSeen/fullFinished/dropFailedRecord (29 test pass) → Claude → nhẹ → hợp đồng và kiểm tra
+[13/12] Bridge 0.4 (N7, N9+N4) → Gemini `gem.sh vua` → vừa → Apps Script theo đặc tả
+[13/12] schedule.js + background.js (N1–N6, N10, N11) → Gemini `gem.sh max` → nặng → logic chạy/khôi phục
+[13/12] tools.js (N12) → Gemini `gem.sh vua` → nhẹ → UI
+[13/12] Đọc diff, node --check, chạy test → Claude → nhẹ. Gemini lỗi: 0 lần.
+
+## Sửa lần 2 (cuối) sau QA vòng 2 — M1–M8
+[13/12] Mục 9 DAC-TA-0.7 + 3 test mới (isAnon/bumpFails, applyKnown thứ tự, finishedKeys; tổng 32 pass) → Claude → nhẹ
+[13/12] Bridge (M1, M6) → Gemini `gem.sh vua`; schedule.js + background.js (M1–M7) → Gemini `gem.sh max`; tools.js (M8) → Gemini `gem.sh vua`
+[13/12] Đọc lại logic background.js/bridge, node --check, chạy test → Claude. Gemini lỗi: 0 lần.
+
+## Sửa lần 3 — L1–L4
+[13/12] Mục 10 DAC-TA-0.7 + cập nhật/thêm test (34 pass) → Claude → nhẹ
+[13/12] Bridge (L1, L2) → Gemini `gem.sh vua`; schedule.js + background.js (L2–L4) → Gemini `gem.sh max` → vừa/nặng
+[13/12] Đọc diff, node --check, chạy test → Claude. Gemini lỗi: 0 lần.
+
+## Sửa nhỏ L4 + L6
+[13/12] ensureAutoAlarm (luôn đặt lượt kế, ghi lastAuto khi tải lại sau giờ hẹn) + thêm gợi ý "Chạy Đối soát Organic trong Sheet rồi chạy lại." vào 3 thông báo lệch dòng của bridge → Claude → nhẹ → sửa vài dòng, nhanh hơn viết đặc tả giao Gemini; Gemini lỗi: 0.

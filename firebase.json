@@ -6,7 +6,8 @@
    "firebase.json",
    ".firebaserc",
    "deploy.sh",
-   "functions/**"
+   "functions/**",
+   "organic-ext/**"
   ],
   "headers": [
    {

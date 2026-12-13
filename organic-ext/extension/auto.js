@@ -1,0 +1,75 @@
+// BonBon Organic — bộ thu thập tự động (không mở bảng điều khiển).
+// Được background.js nạp vào tab bài viết sau core.js. Chỉ đọc bình luận và bấm
+// các nút "xem thêm bình luận/trả lời", "Tất cả bình luận". Không like, không bình luận.
+(() => {
+  'use strict';
+  const C = globalThis.BBOrganicCore;
+  const visible = n => !!n?.getClientRects().length;
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const directLinks = card => [...card.querySelectorAll('a[href]')].filter(a => a.closest('[role="article"]') === card);
+  function isComment(card) {
+    const label = card.getAttribute('aria-label') || '';
+    return /^(bình luận|phản hồi|comment|reply)\b/i.test(label) || directLinks(card).some(a => /[?&](comment_id|reply_comment_id)=/.test(a.href));
+  }
+  function scope() {
+    const dialogs = [...document.querySelectorAll('[role="dialog"]')].filter(d => visible(d) && [...d.querySelectorAll('[role="article"]')].some(isComment));
+    if (dialogs.length) return dialogs.at(-1);
+    const main = document.querySelector('[role="main"]'); if (!main) return null;
+    const roots = [...main.querySelectorAll('[role="article"]')].filter(a => visible(a) && !isComment(a) && !a.parentElement.closest('[role="article"]'));
+    return roots.find(a => [...a.querySelectorAll('a[href]')].some(l => C.comparePosts(l.href, location.href) === 'same')) || roots[0] || null;
+  }
+  function read(root) {
+    const rows = [];
+    for (const card of root.querySelectorAll('[role="article"]')) {
+      if (!visible(card) || !isComment(card)) continue;
+      const author = directLinks(card).find(a => visible(a) && C.profileKey(a.href) && a.innerText?.trim());
+      if (author) { const name = author.innerText.split('\n')[0].trim(); if (name) rows.push({ name, profile_url: author.href, comment_text: C.commentText(card, author, document, isComment) }); }
+    }
+    return rows;
+  }
+  function ownerCandidates(root) {
+    const out = new Map();
+    for (const a of root.querySelectorAll('h2 a[href],h3 a[href],h4 a[href],strong a[href]')) {
+      if (!visible(a) || !a.innerText?.trim()) continue;
+      const art = a.closest('[role="article"]'); if (art && isComment(art)) continue;
+      const key = C.profileKey(a.href); if (key) out.set(key, C.profileUrl(key));
+    }
+    return [...out.values()];
+  }
+  // Chuyển bộ lọc "Phù hợp nhất" sang "Tất cả bình luận" nếu tìm thấy (không bắt buộc).
+  async function allComments(root) {
+    const sorter = [...root.querySelectorAll('[role="button"],button')].find(b => visible(b) && /^(phù hợp nhất|most relevant|mới nhất|newest)$/i.test(b.innerText.trim()));
+    if (!sorter) return false;
+    sorter.click(); await sleep(900);
+    const item = [...document.querySelectorAll('[role="menuitem"],[role="menuitemradio"],[role="option"]')].find(m => visible(m) && /^(tất cả bình luận|all comments)/i.test(m.innerText.trim()));
+    if (item) { item.click(); await sleep(1500); return true; }
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    return false;
+  }
+  async function run({ ownerUrl = '', maxMs = 120000 } = {}) {
+    const startUrl = location.href;
+    if (!C.postIdentity(startUrl)) return { ok: false, error: 'Link không phải một bài Facebook riêng.' };
+    let root = null;
+    for (let i = 0; i < 15 && !root; i++) { root = scope(); if (!root) await sleep(1000); }
+    if (!root) return { ok: false, error: 'Chưa xác định được vùng bình luận (bài bị ẩn, cần đăng nhập hoặc giao diện đổi).' };
+    const switched = await allComments(root);
+    const raw = new Map(), start = Date.now(); let idle = 0, reason = 'Hết thời gian thu thập.';
+    for (let i = 0; i < 120 && Date.now() - start < maxMs; i++) {
+      if (document.visibilityState === 'hidden') { reason = 'Tab bị ẩn nên dừng sớm; giữ cửa sổ thu thập hiển thị.'; break; }
+      root = scope() || root;
+      const before = raw.size; for (const row of read(root)) C.rememberComment(raw, row);
+      const more = [...root.querySelectorAll('[role="button"],button')].find(b => visible(b) && /^(xem (thêm|trước|tất cả|\d+).*?(bình luận|phản hồi|trả lời)|(?:view|see) (more|previous|all|\d+).*?(comments?|replies)|\d+ (replies|phản hồi|câu trả lời))$/i.test(b.innerText.trim()));
+      if (more) { more.click(); await sleep(800); }
+      else { [...root.querySelectorAll('[role="article"]')].filter(isComment).at(-1)?.scrollIntoView({ block: 'end' }); await sleep(1100); }
+      idle = raw.size === before && !more ? idle + 1 : 0;
+      if (idle >= 7) { reason = 'Không còn bình luận mới để tải.'; break; }
+    }
+    const last = scope(); if (last) for (const row of read(last)) C.rememberComment(raw, row);
+    let owner = ownerUrl, ownerSource = 'sheet';
+    if (!owner) { const c = ownerCandidates(scope() || root); if (c.length === 1) { owner = c[0]; ownerSource = 'auto'; } }
+    if (!owner) return { ok: false, error: 'Không xác định chắc người đăng bài; điền hồ sơ người đăng (cột E) trong Sheet rồi chạy lại.', observed: raw.size };
+    const r = C.uniquePeople([...raw.values()], owner);
+    return { ok: true, people: r.people, stats: r.stats, observed: raw.size, ownerUrl: owner, ownerSource, reason, switchedToAll: switched };
+  }
+  globalThis.BBOrganicAuto = { run };
+})();

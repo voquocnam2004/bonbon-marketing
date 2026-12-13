@@ -1,0 +1,62 @@
+BONBON ORGANIC — TIỆN ÍCH CHROME, BẢN THỬ 0.2
+
+CÀI MỘT LẦN
+1. Giải nén gói tải về. Giữ nguyên thư mục BonBon_Organic_Chrome ở nơi cố định trên máy.
+2. Trong đúng Google Chrome đang đăng nhập Facebook, mở chrome://extensions.
+3. Bật Chế độ dành cho nhà phát triển (Developer mode).
+4. Bấm Tải tiện ích đã giải nén (Load unpacked) → chọn thư mục extension nằm bên trong BonBon_Organic_Chrome. Chọn thư mục, không chọn file ZIP hoặc thư mục ngoài.
+5. Bấm biểu tượng mảnh ghép trên thanh Chrome và ghim BonBon Organic nếu muốn.
+
+KHÔNG CẦN PYTHON HOẶC ĐĂNG NHẬP FACEBOOK LẠI TRONG CỬA SỔ RIÊNG
+Tiện ích chạy ngay trên bài trong Chrome bạn đã đăng nhập. Không dùng ứng dụng Python cũ, không yêu cầu cài Playwright/Chromium, không lấy mật khẩu hoặc cookie. Nếu Facebook tự hết phiên đăng nhập thì bạn đăng nhập lại như bình thường trong Chrome.
+
+THỬ TRƯỚC, CHƯA CẦN NỐI SHEET
+1. Mở riêng một bài Facebook; không đứng ở trang chủ hoặc bảng tin cả nhóm.
+2. Mở phần bình luận, chọn Tất cả bình luận trên Facebook nếu đang ở chế độ Phù hợp nhất.
+3. Bấm biểu tượng BonBon Organic trên thanh Chrome. Bảng điều khiển hiện ở góc phải của chính tab Facebook.
+4. Bấm Thu thập & mở thêm. Tiện ích đọc người bình luận đang tải được, thử mở thêm bình luận/trả lời trong tối đa khoảng 90 giây. Giữ tab bài viết hiển thị; có thể bấm Dừng.
+5. Kiểm tra Người đăng bài. Nếu tìm được một hồ sơ rõ ràng ở đầu bài, tiện ích điền gợi ý. Nếu không chắc thì để trống và yêu cầu bạn dán link hồ sơ. Không loại bằng tên vì có người trùng tên.
+6. Bấm Lọc & xem trước. Một người bình luận nhiều lần, kể cả trong trả lời, chỉ còn một dòng theo mã/link hồ sơ. Hai người cùng tên có mã khác nhau được giữ riêng.
+7. Bấm Xuất CSV để đối chiếu với bài thực tế. Chưa ghi bất kỳ dữ liệu nào vào Sheet khi chỉ thu thập, lọc hoặc xuất CSV.
+
+GIỚI HẠN QUAN TRỌNG
+Bộ đọc Facebook mới được kiểm tra bằng mô phỏng, CHƯA thử trên bài thật của bạn. Giao diện Facebook thay đổi theo tài khoản/ngôn ngữ có thể làm danh sách thiếu hoặc không đọc được. Tiện ích không bảo đảm lấy đủ 100% bình luận và không tự khẳng định đã lấy hết. Không có ID/link hồ sơ thì không tự dùng tên làm khóa để ghép.
+Nếu hiện Chưa xác định được vùng bình luận: mở bài riêng hoặc mở hộp bài viết, tải vài bình luận rồi thử lại. Nếu vẫn trống, gửi ảnh vùng bình luận và thông báo để chỉnh bộ nhận diện; không nhập dữ liệu trống như một lần thu thập thành công.
+Không bấm Like, đăng bình luận, gửi tin nhắn hoặc xóa nội dung. Tiện ích chỉ tự bấm các nút mở thêm bình luận/trả lời nhận diện được và cuộn vùng bài viết.
+Không hứa số người thu được bằng tổng CMT vì một người có thể bình luận nhiều lần và Facebook có thể ẩn một phần.
+Không tự cập nhật Total CMT hoặc các số liệu khác trong ORGANIC_POST.
+
+NỐI SHEET SAU KHI THỬ CSV ĐẠT
+Tiện ích dùng lại bộ kết nối đã chuẩn bị cho ứng dụng Python: runtime 8.6 + bridge 07. Nếu đã cấu hình đúng hai file này, chỉ nhập lại URL /exec và cùng mã kết nối trong tiện ích, không cài thêm doPost/trigger khác.
+Nếu chưa cài:
+1. Sao lưu code hiện tại. Thay toàn bộ file vận hành Bonbon Address + Gara Code.gs bằng 02_BonBon_VanHanh_Organic_8_6.gs trong gói. Không giữ hai bản vận hành cùng chạy.
+2. Thêm 07_BonBon_Desktop_Bridge.gs vào cùng project. Project chỉ được có một doPost; nếu đã có doPost khác cần đối chiếu/ghép trước.
+3. Dịch vụ (+) → Google Sheets API → Thêm.
+4. Trong bảng tiện ích, bấm Kết nối Sheet. Một trang cài đặt riêng của tiện ích sẽ mở.
+5. Tạo mã mới → Chép mã. Trong Cài đặt dự án Apps Script → Thuộc tính tập lệnh, đặt BBORG_DESKTOP_TOKEN bằng mã này. Không dán mã vào chat hoặc URL.
+6. Chạy bonbonDesktopCheck trong trình sửa code. Cần runtime 8.6-step5, organicEnabled/secretConfigured/sheetsApiEnabled đều true. Không chạy onOpen.
+7. Triển khai → Triển khai mới → Ứng dụng web; chạy dưới tài khoản chủ file; truy cập Mọi người (Anyone). Tất cả yêu cầu vẫn cần mã riêng trong HTTPS POST. Nếu tổ chức không cho phép, dừng để đổi kết nối.
+8. Dán URL kết thúc /exec vào trang Kết nối Sheet, dùng đúng mã vừa đặt và bấm Lưu kết nối. Chrome sẽ hỏi quyền kết nối Google cho phần này. Thu thập và CSV không cần quyền Google.
+
+GỬI DỮ LIỆU
+1. Bấm Tải Post từ Sheet và chọn đúng Post. Khi Sheet lưu link share còn tab đang là link chuẩn, bạn phải kiểm tra đó thật sự là cùng bài trước khi xác nhận. Hai link bài chuẩn khác nhau bị chặn.
+2. Sau khi lọc danh sách, bấm Xem trước trên Sheet. Người đã nhập từ tiện ích/app được bỏ qua theo ID + Post. Dòng nhập tay cũ trùng tên nhưng chưa có ID thì giữ để đối chiếu, không tự ghép.
+3. Đánh dấu đã kiểm tra đúng bài, người đăng và danh sách rồi bấm Gửi tên mới. Tối đa 300 người/lượt trong bản thử.
+4. Đây là gửi YÊU CẦU, chưa đồng nghĩa đã nhập xong. Lượt bonbonOrganicReconcile hiện có sẽ nhận và nhập. Có thể đợi lịch 5 phút hoặc tự chạy bonbonOrganicReconcile khi cần. Lượt lớn có thể cần nhiều lần đối soát.
+5. Bấm Kiểm tra kết quả. Chỉ khi hết phần chờ và hết lỗi mới hoàn tất.
+Giữ nguyên hai trigger hiện tại, không tạo trigger khác.
+
+CÁC TRƯỜNG ĐƯỢC NHẬP
+Chỉ Tên KH + Post + ngày collect và metadata ẩn để giữ khóa/nguồn. Phản hồi, Zalo, SĐT, Tên Gara, địa chỉ và Status vẫn tự nhập. Không tự chọn Done hoặc cấp mã gara. Không ghi đè thông tin cũ khi cập nhật lại.
+Một người ở bài khác có dòng Organic riêng. Việc xác minh Cùng khách và bàn giao sang MKT LEAD vẫn theo quy tắc hiện tại, không tự liên kết gara bằng tên Facebook.
+Khóa ghi chú và metadata được tạo trong cùng một batch Sheets API, không ghi rời như lỗi mất metadata.
+Nếu đổi tab/bài hoặc người đăng, phải lọc/xem trước lại. Khi tải lại tab, danh sách tạm trong bảng không còn; có thể thu thập lại, phía Sheet vẫn chống nhập trùng theo ID/Post.
+
+QUYỀN VÀ DỮ LIỆU
+- activeTab + scripting: chỉ đọc/thao tác tab khi bạn bấm biểu tượng; không xin quyền đọc mọi website.
+- storage: lưu URL/mã kết nối trong vùng riêng của tiện ích. Mã không đặt vào DOM Facebook, URL, CSV hoặc log; phần đọc Facebook không được đọc mã kết nối.
+- Quyền Google chỉ yêu cầu khi bạn lưu kết nối để gửi Sheet. Không có quyền cookies/history và không tải cookie sang máy chủ.
+- Không có mã kết nối hoặc tài khoản được đóng gói sẵn. Không gửi mã trong chat.
+
+KIỂM CHỨNG
+30 kiểm tra mô phỏng cho định danh, loại người đăng, chống trùng, ánh xạ đúng Post, ngăn gửi danh sách cũ, xác nhận trước khi ghi, không lộ mã kết nối cho content script và giới hạn đường dẫn kết nối. Kiểm tra cú pháp JavaScript và manifest qua. Bộ Apps Script kết nối được giữ nguyên từ bản app đã kiểm tra mô phỏng riêng; chưa triển khai hoặc sửa Google Sheet trong lần xây tiện ích này. Chưa cài thử trong Chrome hoặc đọc bài Facebook thực tế.

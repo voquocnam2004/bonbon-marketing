@@ -1,0 +1,65 @@
+{
+  "version": "0.2.0",
+  "status": "PROTOTYPE_NOT_LIVE_VERIFIED",
+  "tests": {
+    "extension_mock": {
+      "passed": 30,
+      "total": 30
+    }
+  },
+  "chromeInstalled": false,
+  "facebookLiveTest": false,
+  "sheetChanged": false,
+  "googleBridge": "unchanged desktop bridge 0.1 + runtime 8.6",
+  "noPythonRequired": true,
+  "files": [
+    {
+      "path": "02_BonBon_VanHanh_Organic_8_6.gs",
+      "sha256": "910ac109a7e814d5a6e070ef7fabd0117c98f9c7c154673a3fce68edbcdf37fa"
+    },
+    {
+      "path": "07_BonBon_Desktop_Bridge.gs",
+      "sha256": "219969a648c5b373c94e0d9505807aceef05e8318b41c4e148bf255a4f87c21c"
+    },
+    {
+      "path": "HUONG_DAN.txt",
+      "sha256": "6ea88fb099b06559f60bc1de4ae7d631a0fbd012a04307e5ac2c43e30ff256f8"
+    },
+    {
+      "path": "extension/background.js",
+      "sha256": "48042c0f5f16e84a833c9c485fdf4e2d244c14a37e4dd8db3630fd0fc58cd1ae"
+    },
+    {
+      "path": "extension/content.js",
+      "sha256": "a3ec9a6afc0dd848fed261b487f4c5f9409eee40d1e11b40bbb91def28bb320d"
+    },
+    {
+      "path": "extension/core.js",
+      "sha256": "ba10ae520aa9e6f01499637e302b5bce191ad87f65f7b9a615131bf163c21f16"
+    },
+    {
+      "path": "extension/manifest.json",
+      "sha256": "658bfb1405a912ad8682c5b91bb95f3f77ea5ac073f097b4742931a5fb44ff51"
+    },
+    {
+      "path": "extension/options.html",
+      "sha256": "ce388a0b6397f191b89bc12e8b278cd5107b461781e16626f588fae7c369fe46"
+    },
+    {
+      "path": "extension/options.js",
+      "sha256": "960a5b7e22d1e4c9dfd5f6f618c39ef6d36a126993ac6ecd51b3aa00efaa24e8"
+    },
+    {
+      "path": "tests/background.test.cjs",
+      "sha256": "74be8554a4594e3c657e955d38c7681c99693f1f34e25ce22ff11cdbfcf348c1"
+    },
+    {
+      "path": "tests/content.test.cjs",
+      "sha256": "81028b066862f95f87b2047d32891ab6ff70f272382f216debbdfc5ddc485f5c"
+    },
+    {
+      "path": "tests/core.test.cjs",
+      "sha256": "c8a28ae4f665ce71d70020afcfca75615bc6aff1b09736ce1644b512929e8cb0"
+    }
+  ]
+}
