@@ -1,4 +1,5 @@
-/* BONBON DESKTOP BRIDGE 0.5 (kế thừa 0.4, nâng cấp theo DAC-TA-0.8.md — giữ nguyên runtime 8.6).
+/* 0.5+ (14/12/2026): bỏ qua ô liên hệ của dòng đang bàn giao/đã liên kết chưa đồng bộ (handoverSkipped); thêm bonbonGoKetXemTruoc/bonbonGoKet.
+ * BONBON DESKTOP BRIDGE 0.5 (kế thừa 0.4, nâng cấp theo DAC-TA-0.8.md — giữ nguyên runtime 8.6).
  * Mới ở 0.5 (lọc rác 2 lớp + dọn dữ liệu cũ):
  *  - Bộ lọc thuần bbGaraOk_ / bbAddrOk_ / bbJunkName_ / bbAnonName_ chặn tên gara, địa chỉ rác, nhãn trợ năng làm tên người, bí danh nhóm.
  *  - bbDesktopPlan_: bỏ người tên nhãn rác (nameRejected), ẩn danh không SĐT (anonSkipped); dòng cũ tên rác được đổi sang tên thật khi import.
@@ -191,7 +192,7 @@ function bbDesktopPlan_(ss,body){
   const post=bbDesktopPosts_(ss).find(p=>p.id===body.postId);if(!post||post.url.trim()!==String(body.postUrl||'').trim())throw Error('Post đã đổi hoặc chưa khớp danh sách. Tải lại bài.');
   const owner=bbDesktopProfile_(body.ownerUrl);if(!owner)throw Error('Cần link hồ sơ người đăng bài để loại khỏi kết quả.');
   if(!Array.isArray(body.people)||body.people.length<1||body.people.length>300)throw Error('Mỗi lượt cần 1–300 người.');
-  const seeding=bbDesktopSeeding_(ss),table=bbAddrTable_(ss),incoming=[],seen=new Set();let seedingSkipped=0,nameRejected=0,anonSkipped=0;
+  const seeding=bbDesktopSeeding_(ss),table=bbAddrTable_(ss),incoming=[],seen=new Set();let seedingSkipped=0,nameRejected=0,anonSkipped=0,handoverSkipped=0;
   for(const p of body.people){const name=bb7Text(p.name),key=bbDesktopProfile_(p.profile_url);if(!name||name.length>200||String(p.profile_url||'').length>2048||!key||key.length>200||key!==p.author_key)throw Error('Tên hoặc mã người bình luận chưa hợp lệ.');if(p.skipped_scan!==undefined&&typeof p.skipped_scan!=='boolean')throw Error('Cờ skipped_scan chưa hợp lệ.');if(key===owner||seen.has(key))continue;if(bbJunkName_(name)){nameRejected++;continue;}let shown=name;if(bbAnonName_(name,p.profile_url)){const ph=bbDesktopPhones_(p.phones);if(!ph.length){anonSkipped++;continue;}shown='Ẩn danh ('+ph[0]+')';}seen.add(key);if(seeding.keys.has(key)){seedingSkipped++;continue;}
     const lbl=bbDesktopText_(p.gara_label,20),why=bbDesktopText_(p.gara_reason,150),label=['Gara','Có thể','Không phải'].includes(lbl)?lbl+(why?' – '+why:''):'';const gara=bbDesktopGaraName_(p.gara_name),addr=bbAddrParse_(table,p.address),phones=bbDesktopPhones_(p.phones),scanned=p.scanned===true||p.locked===true,skippedScan=p.skipped_scan===true;
     const reply=phones.length?'Có':(scanned&&!gara&&!addr.street&&!addr.ward&&!addr.province?BBD_REPLY_NODATA_:'');
@@ -204,15 +205,21 @@ function bbDesktopPlan_(ss,body){
     if(existing.has(p.key)){existingCount++;const r=existing.get(p.key);if(r.v[12]===true)continue;
       const fx=raw.raw.getRange(r.row,4,1,8).getFormulas()[0];// D..K
       if(fx.some(Boolean)){manualReview.push({name:p.name,rows:[r.row],reason:'Ô liên hệ có công thức; chưa ghi đè.'});continue;}
-      const cells={};if(bbJunkName_(r.v[2])&&!bbJunkName_(p.name)&&!bb7Text(r.v[18]))cells[3]=p.name;const old=bb7Phones(r.v[5]),extra=p.phones.filter(x=>!old.includes(x));
+      // 0.6: dòng đang bàn giao (snap.tx/updateTx/quickFill PREPARED) hoặc đã có mã MKT (cột S) mà chưa đồng bộ xong thì KHÔNG ghi ô liên hệ
+      // (tránh runtime báo "Thông tin nguồn đã đổi sau PREPARED"). Chỉ dòng đã COMMITTED + có baseline + đồng bộ hai chiều bật mới để luồng đồng bộ runtime xử lý.
+      const sn=r.snap||{},pending=['tx','updateTx','quickFill'].some(k=>sn[k]&&sn[k].state==='PREPARED'),linked=!!bb7Text(r.v[18]),syncOk=!!(sn.tx&&sn.tx.state==='COMMITTED'&&sn.baseline&&bb81Enabled()),lockContact=pending||(linked&&!syncOk);
+      if(lockContact)handoverSkipped++;
+      const cells={};if(!lockContact&&bbJunkName_(r.v[2])&&!bbJunkName_(p.name)&&!bb7Text(r.v[18]))cells[3]=p.name;const old=bb7Phones(r.v[5]),extra=lockContact?[]:p.phones.filter(x=>!old.includes(x));
       if(extra.length){if(bb7Text(r.v[5])&&!old.length){manualReview.push({name:p.name,rows:[r.row],reason:'Ô SĐT hiện có nội dung chưa nhận diện được; chưa ghi đè.'});continue;}cells[6]=[...old,...extra].join('\n');}
       const hasPhone=old.length+extra.length>0;
+      if(!lockContact){
       if(!bb7Text(r.v[6])&&p.gara)cells[7]=p.gara;
       if(!bb7Text(r.v[7])&&p.addr.street)cells[8]=p.addr.street;
       if(!bb7Text(r.v[8])&&p.addr.ward)cells[9]=p.addr.ward;
       if(!bb7Text(r.v[9])&&p.addr.province)cells[10]=p.addr.province;
       const reply=hasPhone?'Có':p.reply;if(!bb7Text(r.v[3])&&reply)cells[4]=reply;
       if(!bb7Text(r.v[10])&&hasPhone)cells[11]='Done';
+      }
       if(p.label&&!bb7Text(raw.raw.getRange(r.row,25).getValue()))cells[25]=p.label;
       const ci=r.snap.commentImport;
       if((p.scanned||p.locked||p.skippedScan)&&(ci.profileScanned!==true||(p.locked&&ci.locked!==true))){const snap=JSON.parse(JSON.stringify(r.snap));snap.commentImport.profileScanned=true;if(p.locked)snap.commentImport.locked=true;cells[24]=bb8Json(snap);}
@@ -220,7 +227,7 @@ function bbDesktopPlan_(ss,body){
       continue;}
     if(manual.has(bb7Key(p.name))){manualReview.push({name:p.name,rows:manual.get(bb7Key(p.name))});continue;}
     add.push(p);}
-  return {post,raw,add,updates,incoming,manualReview,existingCount,seedingSkipped,nameRejected,anonSkipped};
+  return {post,raw,add,updates,incoming,manualReview,existingCount,seedingSkipped,nameRejected,anonSkipped,handoverSkipped};
 }
 function bbDesktopMissing_(ss,body){
   const post=bbDesktopPosts_(ss).find(p=>p.id===body.postId);if(!post)throw Error('Không tìm thấy Post.');
@@ -250,7 +257,7 @@ function bbDesktopAction_(ss,body){
   if(body.action==='missingPhones')return bbDesktopMissing_(ss,body);
   if(body.action==='knownAuthors')return bbDesktopKnownAuthors_(ss,body);
   if(!['preview','import'].includes(body.action))throw Error('Hành động chưa hỗ trợ.');
-  const plan=bbDesktopPlan_(ss,body),summary={ok:true,newCount:plan.add.length,phoneUpdates:plan.updates.filter(u=>u.cells[6]).length,rowUpdates:plan.updates.length,existingCount:plan.existingCount,seedingSkipped:plan.seedingSkipped,nameRejected:plan.nameRejected,anonSkipped:plan.anonSkipped,nameFixes:plan.updates.filter(u=>u.cells[3]).length,manualReview:plan.manualReview};
+  const plan=bbDesktopPlan_(ss,body),summary={ok:true,newCount:plan.add.length,phoneUpdates:plan.updates.filter(u=>u.cells[6]).length,rowUpdates:plan.updates.length,existingCount:plan.existingCount,seedingSkipped:plan.seedingSkipped,nameRejected:plan.nameRejected,anonSkipped:plan.anonSkipped,handoverSkipped:plan.handoverSkipped,nameFixes:plan.updates.filter(u=>u.cells[3]).length,manualReview:plan.manualReview};
   if(body.action==='preview')return summary;
   if(!plan.add.length&&!plan.updates.length)return {...summary,added:0,phonesUpdated:0,rowsUpdated:0};
   if(typeof Sheets==='undefined')throw Error('Bật dịch vụ Google Sheets API trong Apps Script trước khi nhập. Chưa ghi dữ liệu.');
@@ -530,4 +537,59 @@ function bonbonKiemTraNguoiDang() {
   const cell = ss.getSheetByName('ORGANIC_POST').getRange('E5');
   const rich = cell.getRichTextValue();
   console.log(JSON.stringify({bridgeVersion: result.version, taiKhoanE5: cell.getDisplayValue(), linkE5: rich ? rich.getLinkUrl() : null, postDong5: result.posts.find(p => p.row === 5), soPostCoHoSo: result.posts.filter(p => p.ownerUrl).length}));
+}
+
+// ===== 0.6 (14/12/2026): Gỡ kẹt bàn giao PREPARED =====
+// Kẹt = snap.tx {CREATE, PREPARED} nhưng nguồn Organic đã đổi sau đó (bridge bổ sung SĐT/gara/địa chỉ).
+//  - Chưa có dòng MKT LEAD (item không tồn tại): làm mới tx.payload theo giá trị hiện tại; runtime tạo tiếp (còn nghi trùng thì chọn cột O).
+//  - Đã có dòng MKT LEAD: chỉ điền ô TRỐNG bên MKT bằng giá trị mới; ô đã có nội dung KHÁC giá trị mới -> liệt kê xử lý tay, không ghi gì cho dòng đó.
+// Thứ tự chạy: bonbonGoKetXemTruoc -> bonbonGoKet -> menu "Organic — Đối soát".
+function bbGoKetPlan_(ctx){
+  const out={lamMoi:[],dienO:[],xuLyTay:[],khongCan:[],boQua:[]};
+  for(const r of ctx.records){
+    const tx=r.snap.tx;if(!tx||tx.state!=='PREPARED'||tx.kind!=='CREATE')continue;
+    const why=[];if(r.v[12]===true)why.push('cột M là TRUE');if(!r.noteId||!r.v[15]||r.noteId!==r.v[15])why.push('thiếu hoặc lệch neo RAW (cột P)');if(tx.id!==r.v[18])why.push('mã tx khác cột S');if(!Array.isArray(tx.payload)||tx.payload.length<12)why.push('payload không hợp lệ');
+    if(['updateTx','quickFill'].some(k=>r.snap[k]&&r.snap[k].state==='PREPARED'))why.push('đang có cập nhật/điền nhanh ghi dở');
+    if(why.length){out.boQua.push({row:r.row,reason:why.join('; ')});continue;}
+    const fresh=bb8Payload(r,ctx).map(bb8Value),same=bb8Same(fresh.slice(2),tx.payload.slice(2)),item=ctx.main.keys.get(r.v[18]);
+    if(!item){if(same)out.khongCan.push({row:r.row,reason:'nguồn không đổi; chỉ còn chờ xác minh trùng/đối soát'});else out.lamMoi.push({row:r.row,id:r.v[15],payload:fresh});continue;}
+    if(item.v[14]!==r.v[18]||bb8KeyNote(item.note,'MAIN')!==r.v[18]){out.boQua.push({row:r.row,reason:'dấu liên kết MKT LEAD không khớp'});continue;}
+    const fill=[],diff=[];
+    for(let c=2;c<11;c++){const cur=item.v[c],nw=fresh[c];if(bb7Text(nw)==='')continue;if(bb7Text(cur)==='')fill.push({col:c+1,value:nw});else if(!bb8Same(bb8Value(cur),nw))diff.push({col:c+1});}
+    if(diff.length)out.xuLyTay.push({row:r.row,mktRow:item.row,cacCot:diff.map(d=>d.col),reason:'ô MKT LEAD đã có nội dung khác giá trị Organic mới; sửa tay cho khớp rồi chạy lại'});
+    else if(fill.length)out.dienO.push({row:r.row,id:r.v[15],mktRow:item.row,itemId:item.id,fill,payload:fresh});
+    else if(same)out.khongCan.push({row:r.row,reason:'khớp hoàn toàn; chạy Đối soát để hoàn tất'});
+    else out.xuLyTay.push({row:r.row,mktRow:item.row,cacCot:[],reason:'Organic đã đổi (ví dụ ô bị dọn trống) nhưng MKT LEAD đã có giá trị; kiểm tay rồi chạy lại'});
+  }
+  return out;
+}
+function bbGoKetReport_(plan){return {lamMoi:plan.lamMoi.map(x=>x.row),dienOTrong:plan.dienO.map(x=>({row:x.row,mktRow:x.mktRow,cacCot:x.fill.map(f=>f.col)})),xuLyTay:plan.xuLyTay,khongCan:plan.khongCan,boQua:plan.boQua,customerDataChanged:false,dongBoHaiChieuBat:bb81Enabled(),ghiChu:bb81Enabled()?'':'Đồng bộ hai chiều đang TẮT: thông tin điền vào MKT LEAD không tự đồng bộ ngược sang Organic; bridge cũng không bổ sung SĐT vào dòng đã liên kết.'};}
+function bonbonGoKetXemTruoc(){
+  bb8Owner();const ss=SpreadsheetApp.openById(BB8.sourceId),ctx=bb8Context(ss,true,{globalIdentity:true}),report=bbGoKetReport_(bbGoKetPlan_(ctx));console.log(JSON.stringify(report));return report;
+}
+function bonbonGoKet(){
+  bb8Owner();if(!bb8Enabled())throw Error('Organic chưa được bật.');
+  const ss=SpreadsheetApp.openById(BB8.sourceId);if(ss.getId()!==BB8.sourceId)throw Error('Sai file Organic.');
+  const report={daLamMoi:[],daDienO:[],xuLyTay:[],boQua:[],loi:[]};
+  bb8Locked(ss,()=>{
+    const ctx=bb8Context(ss,true,{globalIdentity:true});bb82RepairRawMetadata(ctx);const plan=bbGoKetPlan_(ctx);report.xuLyTay=plan.xuLyTay;report.boQua=plan.boQua.slice();
+    const byRow=new Map(ctx.records.map(r=>[r.row,r]));
+    const anchor=(r,id)=>{const live=ctx.raw.getRange(r.row,1,1,24).getValues()[0];if(bb8KeyNote(ctx.raw.getRange(r.row,3).getNote(),'RAW')!==id||live[15]!==id||live[12]===true)throw Error('neo RAW/cột P đã đổi');return live;};
+    for(const t of plan.lamMoi){const r=byRow.get(t.row);try{
+      anchor(r,t.id);bb8FreshRaw(ctx,r);
+      r.snap.tx.payload=t.payload;r.snap.tx.refreshedAt=new Date().toISOString();bb8State(r,'PREPARED','Đã làm mới nguồn bàn giao; chạy Đối soát Organic.');bb8Save(ctx,r);report.daLamMoi.push(t.row);
+    }catch(e){report.loi.push({row:t.row,error:String(e.message||e).slice(0,200)});}}
+    for(const t of plan.dienO){const r=byRow.get(t.row);try{
+      anchor(r,t.id);bb8FreshRaw(ctx,r);const s=ctx.main.sheet;
+      if(bb8KeyNote(s.getRange(t.mktRow,3).getNote(),'MAIN')!==t.itemId||s.getRange(t.mktRow,15).getValue()!==t.itemId)throw Error('neo MKT LEAD đã đổi');
+      for(const f of t.fill){const cell=s.getRange(t.mktRow,f.col);if(cell.getFormula()||bb7Text(cell.getValue())!=='')throw Error('ô MKT LEAD cột '+f.col+' vừa có nội dung; dừng không ghi đè');}
+      for(const f of t.fill){const cell=s.getRange(t.mktRow,f.col);if(f.col===7)cell.setNumberFormat('@');cell.setValue(f.value);}
+      SpreadsheetApp.flush();
+      for(const f of t.fill)if(!bb8Same(bb8Value(s.getRange(t.mktRow,f.col).getValue()),f.value))throw Error('chưa xác nhận ghi cột '+f.col);
+      r.snap.tx.payload=t.payload;r.snap.tx.refreshedAt=new Date().toISOString();bb8State(r,'PREPARED','Đã điền ô trống MKT LEAD; chạy Đối soát Organic.');bb8Save(ctx,r);report.daDienO.push({row:t.row,mktRow:t.mktRow,cacCot:t.fill.map(f=>f.col)});
+    }catch(e){report.loi.push({row:t.row,error:String(e.message||e).slice(0,200)});}}
+    bb8Log(ss,'GOKET',report);
+  });
+  report.customerDataChanged=report.daDienO.length>0;report.snapshotChanged=report.daLamMoi.length+report.daDienO.length>0;report.dongBoHaiChieuBat=bb81Enabled();
+  console.log(JSON.stringify(report));return report;
 }

@@ -530,6 +530,7 @@ async function executeRun({ mode = 'recent', days = 30, resume = false, trigger 
     const excluded = new Set(list.excluded || []);
     const stored = await chrome.storage.local.get(['bbSeen', 'bbFull', 'bbFails']);
     const seenMap = stored.bbSeen && typeof stored.bbSeen === 'object' ? { ...stored.bbSeen } : {};
+    let seenDirty = false;
     const prunedFails = S.pruneFails(stored.bbFails);
     const failsState = { map: prunedFails };
     await chrome.storage.local.set({ bbFails: prunedFails }).catch(e => {
@@ -719,20 +720,36 @@ async function executeRun({ mode = 'recent', days = 30, resume = false, trigger 
       try {
         const res = await collectPost(tabId, post);
         if (!res.ok) throw Error(res.error);
+        const hiddenMs = Number(res.hiddenMs) || 0;
+        const hiddenWarn = S.hiddenWarningText(hiddenMs);
         row = {
           ...row,
           observed: res.observed,
           people: res.people.length,
           phones: res.people.filter(p => p.phones?.length).length,
           reason: res.reason,
+          hiddenMs,
           ownerSource: res.ownerSource,
         };
+        if (hiddenWarn) {
+          S.pushError(summary.errors, 'posts', {
+            row: post.row,
+            id: post.id,
+            label: post.label,
+            post: post.label,
+            name: '—',
+            profile_url: post.url,
+            error: hiddenWarn,
+          });
+          if (!Array.isArray(row.errors)) row.errors = [];
+          row.errors.push(hiddenWarn);
+        }
 
         const commentKeys = res.people
           .filter(p => !excluded.has(p.author_key))
           .map(p => p.author_key);
 
-        if (mode === 'recent') {
+        if (mode === 'recent' && S.shouldSaveSeen(res)) {
           const diff = S.diffPost(seenMap[post.id] || null, commentKeys, res.observed);
           if (diff.unchanged) {
             row.ok = true;
@@ -849,12 +866,15 @@ async function executeRun({ mode = 'recent', days = 30, resume = false, trigger 
         }
 
         if (!stoppedMidPost) {
-          const finished = [
-            ...S.finishedKeys(toProcess, { fails: failsState.map }),
-            ...commentKeys.filter(k => knownSet.has(k)),
-          ];
-          seenMap[post.id] = S.mergeSeen(seenMap[post.id] || null, finished, res.observed);
-          await chrome.storage.local.set({ bbSeen: seenMap });
+          if (S.shouldSaveSeen(res)) {
+            const finished = [
+              ...S.finishedKeys(toProcess, { fails: failsState.map }),
+              ...commentKeys.filter(k => knownSet.has(k)),
+            ];
+            seenMap[post.id] = S.mergeSeen(seenMap[post.id] || null, finished, res.observed);
+            seenDirty = true;
+            await chrome.storage.local.set({ bbSeen: seenMap });
+          }
           summary.ok++;
           summary.people += toProcess.filter(p => !p.existing).length;
           row.ok = true;
@@ -914,7 +934,7 @@ async function executeRun({ mode = 'recent', days = 30, resume = false, trigger 
     if (mode === 'full' && fullState) {
       if (S.fullFinished(fullState.order, fullState.done)) {
         await chrome.storage.local.remove('bbFull');
-        await chrome.storage.local.set({ bbSeen: seenMap });
+        if (seenDirty) await chrome.storage.local.set({ bbSeen: seenMap });
       } else {
         const pendingCount = S.fullPending(fullState.order, fullState.done).length;
         if (!summary.stopped) {

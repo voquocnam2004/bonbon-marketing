@@ -5,6 +5,12 @@ const KEY = "bb-organic-last";
 let root, ext = { present: false, version: "", configured: false, auto: { enabled: false, next: null, lastAuto: null }, full: null }, running = false, rows = [], plan = null, jobIds = [], pinger = null, syncingOnError = false;
 
 const send = m => window.postMessage({ source: "bb-page", ...m }, location.origin);
+const mqNarrow = typeof matchMedia === "function" ? matchMedia("(max-width: 768px)") : null;
+const mqCoarse = typeof matchMedia === "function" ? matchMedia("(pointer: coarse)") : null;
+const isMobile = () => !!(mqNarrow?.matches || mqCoarse?.matches);
+const onMediaChange = () => { if (root && !root.hidden) render(); };
+mqNarrow?.addEventListener?.("change", onMediaChange);
+mqCoarse?.addEventListener?.("change", onMediaChange);
 function load() { try { return JSON.parse(localStorage.getItem(KEY) || "null"); } catch { return null; } }
 function save(v) { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch {} }
 const fmt = t => t ? new Date(t).toLocaleString("vi-VN") : "";
@@ -156,6 +162,7 @@ function renderSummaryErrors(errors) {
 }
 
 function render() {
+  const mobile = isMobile();
   const last = load();
   const data = running ? { rows, note: plan?.note, summary: null } : (rows.length ? { rows, note: plan?.note, summary: last?.summary } : last || { rows: [] });
   const extOk = ext.present && cmpVer(ext.version, MIN_EXT) >= 0;
@@ -182,24 +189,24 @@ function render() {
       <p class="review-muted">Tự mở từng bài trong ORGANIC_POST, thu thập người bình luận và SĐT, xem trang cá nhân (Giới thiệu + 5 bài gần nhất) để lấy tên gara, địa chỉ, SĐT, rồi gửi người mới hoặc bổ sung thông tin vào sheet Organic. Chế độ 30 ngày chỉ xử lý bình luận mới và tối đa 30 trang cá nhân mỗi lượt; Quét toàn bộ chạy tất cả bài, không giới hạn trang cá nhân và lưu tiến độ theo bài. Sheet tự bỏ người đã có và danh sách loại trừ seeding.</p></div>
      <span class="pill ${pillClass}">${esc(pillText)}</span>
     </header>
-    ${ext.present ? "" : `<p class="fixbox">Mở app bằng Chrome trên máy đã cài tiện ích <b>BonBon Organic 0.8</b> trở lên (chrome://extensions → Tải lại), rồi tải lại trang này.</p>`}
+    ${mobile ? `<p class="review-muted" style="font-size:12.5px;margin:8px 0 4px">Trên điện thoại chỉ xem tiến độ; chạy tool trên máy tính.</p>` : `${ext.present ? "" : `<p class="fixbox">Mở app bằng Chrome trên máy đã cài tiện ích <b>BonBon Organic 0.8</b> trở lên (chrome://extensions → Tải lại), rồi tải lại trang này.</p>`}
     ${ext.present && !extOk ? `<p class="fixbox">Tiện ích đang cài bản <b>${esc(ext.version || "cũ")}</b>, cần cập nhật lên <b>BonBon Organic ${esc(MIN_EXT)}</b> trở lên (chrome://extensions → Tải lại), rồi tải lại trang này.</p>` : ""}
-    ${extOk && !ext.configured ? `<p class="fixbox">Tiện ích chưa có URL Apps Script và mã kết nối. <button class="btn sm" id="org-opt">Mở Kết nối Sheet</button></p>` : ""}
+    ${extOk && !ext.configured ? `<p class="fixbox">Tiện ích chưa có URL Apps Script và mã kết nối. <button class="btn sm" id="org-opt">Mở Kết nối Sheet</button></p>` : ""}`}
     <div class="tool-actions">
-     <button class="btn" id="org-full" ${can ? "" : "disabled"}>${full?.exists ? `Chạy tiếp (${Number(full.done) || 0}/${Number(full.total) || 0} bài)` : "Quét toàn bộ"}</button>
+     ${mobile ? "" : `<button class="btn" id="org-full" ${can ? "" : "disabled"}>${full?.exists ? `Chạy tiếp (${Number(full.done) || 0}/${Number(full.total) || 0} bài)` : "Quét toàn bộ"}</button>
      ${full?.exists ? `<button class="btn" id="org-discard" ${can ? "" : "disabled"}>Bỏ tiến độ</button>` : ""}
-     <button class="btn pri" id="org-run" ${can ? "" : "disabled"}>${running ? "Đang chạy…" : "Chạy thu thập (30 ngày, chỉ bình luận mới)"}</button>
+     <button class="btn pri" id="org-run" ${can ? "" : "disabled"}>${running ? "Đang chạy…" : "Chạy thu thập (30 ngày, chỉ bình luận mới)"}</button>`}
      <button class="btn" id="org-stop" ${running ? "" : "disabled"}>Dừng</button>
      <button class="btn" id="org-jobs" ${extOk && !running && (jobIds.length || last?.summary?.jobIds?.length) ? "" : "disabled"}>Kiểm tra kết quả nhập</button>
     </div>
-    <div class="tool-auto" style="margin:10px 0;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--paper2,#f7faf7)">
+    ${mobile ? "" : `<div class="tool-auto" style="margin:10px 0;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--paper2,#f7faf7)">
      <label style="display:flex;align-items:center;gap:8px;font-weight:600;cursor:${extOk && ext.configured ? "pointer" : "not-allowed"}">
       <input type="checkbox" id="org-auto" ${auto.enabled ? "checked" : ""} ${extOk && ext.configured ? "" : "disabled"}>
       <span>Tự động chạy 9:00 / 12:00 / 15:00, thứ 2–6</span>
      </label>
      <div class="review-muted" style="margin-top:4px">${esc(nextLine)}</div>
      <div class="review-muted" style="margin-top:2px">Lượt tự động gần nhất: ${esc(formatLastAuto(auto.lastAuto))}</div>
-    </div>
+    </div>`}
     <p class="review-muted">Khi chạy, một cửa sổ Chrome mới sẽ mở các bài lần lượt. Đừng thu nhỏ hay che cửa sổ đó; cứ để Facebook đăng nhập sẵn. Mỗi bài mất khoảng 1–2 phút.</p>
     <div class="tool-bar"><i id="org-bar" style="width:${progress == null ? 0 : Math.round(progress * 100)}%"></i></div>
     <p id="org-status" role="status">${esc(statusDisplay)}</p>
@@ -216,7 +223,7 @@ function render() {
    </article>
   </div>`;
 
-  root.querySelector("#org-full").onclick = () => {
+  root.querySelector("#org-full")?.addEventListener("click", () => {
     if (full?.exists) {
       errorSticky = false;
       running = true; rows = []; plan = null; jobIds = [];
@@ -229,21 +236,21 @@ function render() {
     running = true; rows = []; plan = null; jobIds = [];
     setStatus("Đang bắt đầu Quét toàn bộ…", 0); startPing();
     send({ type: "run", mode: "full" }); render();
-  };
+  });
   root.querySelector("#org-discard")?.addEventListener("click", () => {
     if (!confirm("Bỏ tiến độ Quét toàn bộ đang lưu? Lần sau sẽ quét lại từ đầu.")) return;
     errorSticky = false;
     send({ type: "discardFull" });
   });
-  root.querySelector("#org-run").onclick = () => {
+  root.querySelector("#org-run")?.addEventListener("click", () => {
     if (!confirm("Chạy thu thập cho các bài trong 30 ngày gần nhất (chỉ lấy bình luận mới) và gửi vào Organic?")) return;
     errorSticky = false;
     running = true; rows = []; plan = null; jobIds = [];
     setStatus("Đang bắt đầu…", 0); startPing();
     send({ type: "run", mode: "recent", days: 30 }); render();
-  };
-  root.querySelector("#org-stop").onclick = () => { errorSticky = false; send({ type: "stop" }); };
-  root.querySelector("#org-jobs").onclick = () => { errorSticky = false; send({ type: "jobs", jobIds: jobIds.length ? jobIds : (load()?.summary?.jobIds || []) }); };
+  });
+  root.querySelector("#org-stop")?.addEventListener("click", () => { errorSticky = false; send({ type: "stop" }); });
+  root.querySelector("#org-jobs")?.addEventListener("click", () => { errorSticky = false; send({ type: "jobs", jobIds: jobIds.length ? jobIds : (load()?.summary?.jobIds || []) }); });
   root.querySelector("#org-opt")?.addEventListener("click", () => { errorSticky = false; send({ type: "options" }); });
   root.querySelector("#org-auto")?.addEventListener("change", e => { errorSticky = false; send({ type: "auto", enabled: !!e.target.checked }); });
 }

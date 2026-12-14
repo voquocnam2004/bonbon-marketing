@@ -1,9 +1,44 @@
 // BonBon Organic — bộ thu thập tự động (không mở bảng điều khiển).
 // Được background.js nạp vào tab bài viết sau core.js. Chỉ đọc bình luận và bấm
 // các nút "xem thêm bình luận/trả lời", "Tất cả bình luận". Không like, không bình luận.
-(() => {
+(function (g) {
   'use strict';
-  const C = globalThis.BBOrganicCore;
+  const C = g.BBOrganicCore;
+  const HIDDEN_WARN_MS = 5000;
+  const HIDDEN_STOP_MS = 60000;
+  const HIDDEN_REASON_NOTE = 'cửa sổ từng bị ẩn, dữ liệu có thể thiếu';
+
+  function accumulateHidden(state, hidden, now, stopMs = HIDDEN_STOP_MS) {
+    let hiddenSince = typeof state?.hiddenSince === 'number' && Number.isFinite(state.hiddenSince) ? state.hiddenSince : null;
+    let hiddenMs = Number.isFinite(Number(state?.hiddenMs)) ? Number(state.hiddenMs) : 0;
+    let stopped = false;
+    if (hidden) {
+      if (hiddenSince === null) hiddenSince = now;
+      if (now - hiddenSince > stopMs) stopped = true;
+    } else if (hiddenSince !== null) {
+      hiddenMs += Math.max(0, now - hiddenSince);
+      hiddenSince = null;
+    }
+    return { hiddenSince, hiddenMs, stopped };
+  }
+
+  function finalizeHidden(state, now) {
+    let hiddenSince = typeof state?.hiddenSince === 'number' && Number.isFinite(state.hiddenSince) ? state.hiddenSince : null;
+    let hiddenMs = Number.isFinite(Number(state?.hiddenMs)) ? Number(state.hiddenMs) : 0;
+    if (hiddenSince !== null) {
+      hiddenMs += Math.max(0, now - hiddenSince);
+      hiddenSince = null;
+    }
+    return { hiddenSince, hiddenMs };
+  }
+
+  function appendHiddenReason(reason, hiddenMs, warnMs = HIDDEN_WARN_MS) {
+    const base = String(reason || '').trim();
+    if (!(Number(hiddenMs) > warnMs)) return base;
+    if (!base) return HIDDEN_REASON_NOTE;
+    if (base.includes(HIDDEN_REASON_NOTE)) return base;
+    return base + ' · ' + HIDDEN_REASON_NOTE;
+  }
   const visible = n => !!n?.getClientRects().length;
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const directLinks = card => [...card.querySelectorAll('a[href]')].filter(a => a.closest('[role="article"]') === card);
@@ -58,9 +93,11 @@
     for (let i = 0; i < 15 && !root; i++) { root = scope(); if (!root) await sleep(1000); }
     if (!root) return { ok: false, error: 'Chưa xác định được vùng bình luận (bài bị ẩn, cần đăng nhập hoặc giao diện đổi).' };
     const switched = await allComments(root);
-    const raw = new Map(), start = Date.now(); let idle = 0, reason = 'Hết thời gian thu thập.';
+    const raw = new Map(), start = Date.now();
+    let idle = 0, hiddenState = { hiddenSince: null, hiddenMs: 0 }, reason = 'Hết thời gian thu thập.';
     for (let i = 0; i < 120 && Date.now() - start < maxMs; i++) {
-      if (document.visibilityState === 'hidden') { reason = 'Tab bị ẩn nên dừng sớm; giữ cửa sổ thu thập hiển thị.'; break; }
+      hiddenState = accumulateHidden(hiddenState, document.visibilityState === 'hidden', Date.now());
+      if (hiddenState.stopped) { reason = 'Cửa sổ thu thập bị thu nhỏ quá 60 giây; đừng thu nhỏ cửa sổ.'; break; }
       root = scope() || root;
       const before = raw.size; for (const row of read(root)) C.rememberComment(raw, row);
       const more = [...root.querySelectorAll('[role="button"],button')].find(b => visible(b) && /^(xem (thêm|trước|tất cả|\d+).*?(bình luận|phản hồi|trả lời)|(?:view|see) (more|previous|all|\d+).*?(comments?|replies)|\d+ (replies|phản hồi|câu trả lời))$/i.test(b.innerText.trim()));
@@ -69,12 +106,24 @@
       idle = raw.size === before && !more ? idle + 1 : 0;
       if (idle >= 7) { reason = 'Không còn bình luận mới để tải.'; break; }
     }
+    const { hiddenMs } = finalizeHidden(hiddenState, Date.now());
+    reason = appendHiddenReason(reason, hiddenMs);
     const last = scope(); if (last) for (const row of read(last)) C.rememberComment(raw, row);
     let owner = ownerUrl, ownerSource = 'sheet';
     if (!owner) { const c = ownerCandidates(scope() || root); if (c.length === 1) { owner = c[0]; ownerSource = 'auto'; } }
-    if (!owner) return { ok: false, error: 'Không xác định chắc người đăng bài; điền hồ sơ người đăng (cột E) trong Sheet rồi chạy lại.', observed: raw.size };
+    if (!owner) return { ok: false, error: 'Không xác định chắc người đăng bài; điền hồ sơ người đăng (cột E) trong Sheet rồi chạy lại.', observed: raw.size, hiddenMs };
     const r = C.uniquePeople([...raw.values()], owner);
-    return { ok: true, people: r.people, stats: r.stats, observed: raw.size, ownerUrl: owner, ownerSource, reason, switchedToAll: switched };
+    return { ok: true, people: r.people, stats: r.stats, observed: raw.size, ownerUrl: owner, ownerSource, reason, hiddenMs, switchedToAll: switched };
   }
-  globalThis.BBOrganicAuto = { run };
-})();
+  const api = {
+    run,
+    HIDDEN_WARN_MS,
+    HIDDEN_STOP_MS,
+    HIDDEN_REASON_NOTE,
+    accumulateHidden,
+    finalizeHidden,
+    appendHiddenReason,
+  };
+  g.BBOrganicAuto = api;
+  if (typeof module !== 'undefined') module.exports = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);

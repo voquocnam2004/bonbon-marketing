@@ -286,7 +286,26 @@
     return [...seen];
   }
 
+  const HIDDEN_WARN_MS = 5000;
+
+  function isHiddenIncomplete(result, warnMs = HIDDEN_WARN_MS) {
+    const ms = Number(result && typeof result === 'object' ? result.hiddenMs : result);
+    return Number.isFinite(ms) && ms > warnMs;
+  }
+
+  function hiddenWarningText(hiddenMs, warnMs = HIDDEN_WARN_MS) {
+    const ms = Number(hiddenMs && typeof hiddenMs === 'object' ? hiddenMs.hiddenMs : hiddenMs);
+    if (!Number.isFinite(ms) || ms <= warnMs) return '';
+    const sec = Math.round(ms / 1000);
+    return 'cửa sổ từng bị ẩn ' + sec + ' giây; dữ liệu có thể thiếu';
+  }
+
+  function shouldSaveSeen(result, warnMs = HIDDEN_WARN_MS) {
+    return !isHiddenIncomplete(result, warnMs);
+  }
+
   const api = {
+    HIDDEN_WARN_MS,
     isWorkday,
     nextSlot,
     isSlotFresh,
@@ -309,6 +328,9 @@
     pruneFails,
     applyKnown,
     finishedKeys,
+    isHiddenIncomplete,
+    hiddenWarningText,
+    shouldSaveSeen,
   };
   root.BBOrganicSchedule = api;
   if (typeof module !== 'undefined') module.exports = api;

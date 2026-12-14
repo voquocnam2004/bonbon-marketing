@@ -42,3 +42,15 @@ Tỷ lệ 0.8: Claude ~100% / Gemini 0% (2 lần gọi song song đều treo, ch
 [13/12] Vá bridge 0.5 (B1 địa chỉ âm tính, B2 dọn theo mẫu rác, N2, N3, N4, nhỏ) → giao Gemini (gem.sh vua, đơn lẻ, 15 phút) treo không ghi file, đã dừng → Claude làm thay → vừa
 [13/12] Vá extension (filters.js N1 từ khoá, core.js N3 vanity) + test mới + HUONG_DAN/DAC-TA mục 6 (N5) → Claude → vừa → cần hiểu ca QA đo
 Tỷ lệ cả đợt 0.8: Claude ~100% / Gemini 0% (3 lệnh Gemini đều treo, không ra file).
+[14/12 09:37] File khởi động Chrome chạy nền (backlog #1) → Gemini gem.sh nhe → việc nhỏ, đầu ra rõ; cân bằng quota
+
+## 14/12/2026 Sheet Organic chạy tiếp sau Quét toàn bộ (bridge 0.6 + runtime 8.7)
+[14/12] Đọc Sheet thật (chỉ đọc), sửa Bridge.js + runtime (bb8Match mới, bb86Approved, bb8Resume, gỡ kẹt, áp dụng xác minh cột O), test handover.test.js → Claude → nặng → Gemini treo 3 lần liên tiếp ở đợt 0.8 (không ra file) và việc sửa nhiều hàm đan nhau trong cùng file nên không giao; Gemini lỗi: 0 lệnh lần này
+[14/12 09:41] Tiện ích không dừng khi cửa sổ bị che (backlog #1) → Gemini gem.sh vua → việc nhỏ, cân bằng quota
+[14/12 09:42] Ẩn nút chạy mini tools trên điện thoại (backlog #2) → Gemini gem.sh vua → việc nhỏ
+
+## 14/12 vòng sửa 2 sau QA 6,5/10
+[14/12] Sửa N1/N2/T1-T4, cờ BB87_RULE_ON, tag FB, bonbonGhiMaFB*, lô 20 dòng + test → Claude → nặng → logic đan nhau trong runtime
+[14/12] extension auto.js/schedule.js/background.js: hiddenMs, không ghi bbSeen khi ẩn >5s, hidden.test.js → Gemini (gem.sh max, ~8 phút, đạt, Claude đã đọc lại diff) → vừa → việc tách được
+[14/12] Đồng bộ extension app→organic + chạy toàn bộ test → Gemini (gem.sh nhe) → nhẹ → Claude kiểm lại bằng diff -r và chạy test
+Tỷ lệ vòng 2: Claude ~70% / Gemini ~30% (2 lệnh, 0 lỗi)
