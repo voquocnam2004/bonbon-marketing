@@ -54,3 +54,11 @@ Tỷ lệ cả đợt 0.8: Claude ~100% / Gemini 0% (3 lệnh Gemini đều treo
 [14/12] extension auto.js/schedule.js/background.js: hiddenMs, không ghi bbSeen khi ẩn >5s, hidden.test.js → Gemini (gem.sh max, ~8 phút, đạt, Claude đã đọc lại diff) → vừa → việc tách được
 [14/12] Đồng bộ extension app→organic + chạy toàn bộ test → Gemini (gem.sh nhe) → nhẹ → Claude kiểm lại bằng diff -r và chạy test
 Tỷ lệ vòng 2: Claude ~70% / Gemini ~30% (2 lệnh, 0 lỗi)
+## 14/12 — 3 việc đã duyệt (copy kết quả quét, bổ sung dữ liệu cũ, phân loại lại)
+[14/12] Bridge 0.6: chép kết quả quét theo authorKey (việc 1), bonbonBoSungDongCuXemTruoc/BoSungDongCu (việc 2), needClassify/classify (việc 3), test bosung.test.js → Claude → nặng → logic ghi Sheet/khoá bàn giao
+[14/12] Tiện ích: pickReclassify/reclassifyPayload/reclassifyPeople, tools.js, classify.test.js → Gemini (gem.sh max, 1 lệnh, 0 lỗi, Claude đọc lại diff, sửa hợp đồng trang khóa phía bridge) → nặng → việc tách được
+Tỷ lệ: Claude ~65% / Gemini ~35%
+## 14/12 vòng sửa 1 sau QA 6,5/10 (C1, C2, M2–M4)
+[14/12] Bridge: needClassify bỏ S/PREPARED, locked qua hàng đợi, nhãn trung hòa, loại (a) bỏ seeding/ẩn danh/"Không phải", DocumentLock cho classify, thu hẹp BBD_SENTENCE_, lyDoBoQua/junkBefore, +6 test → Claude → vừa → logic ghi Sheet
+[14/12] Tiện ích: bbClassified (hạn 30 ngày), RECLASSIFY_FULL_CAP 20 (×3 vòng = 60), pruneClassified/classifiedKeys, +3 test → Gemini (gem.sh vua, 1 lệnh, 0 lỗi, Claude đọc lại diff) → vừa → việc tách được
+Tỷ lệ vòng sửa 1: Claude ~75% / Gemini ~25%

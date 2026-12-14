@@ -190,7 +190,7 @@ t('N4 bridge: đổi tên dòng cũ chỉ khi cột S rỗng và kiểm lại C,
 });
 t('bridge: phiên bản 0.5', () => {
   const src = fs.readFileSync(path.join(__dirname, '../07_BonBon_Desktop_Bridge_0.5.gs'), 'utf8');
-  assert(/version:'0\.5'/.test(src)); assert(/desktop-0\.5/.test(src)); assert(!/version:'0\.4'/.test(src));
+  assert(/version:'0\.[56]'/.test(src)); assert(/desktop-0\.5/.test(src)); assert(!/version:'0\.4'/.test(src));
   for (const f of ['bonbonDonRacXemTruoc', 'bonbonDonRac', 'bonbonAnDanhXemTruoc', 'bonbonAnDanhXoa', 'bonbonTenRacXemTruoc', 'bonbonOrganicKiemTra']) assert(typeof ctx[f] === 'function', f);
 });
 t('manifest 0.8.0, tools.js MIN_EXT, MIN_BRIDGE_VERSION', () => {

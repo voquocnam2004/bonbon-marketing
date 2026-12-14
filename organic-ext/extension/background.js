@@ -2,7 +2,7 @@
 importScripts('core.js', 'schedule.js');
 
 const S = globalThis.BBOrganicSchedule;
-const actions = new Set(['listPosts', 'preview', 'import', 'jobStatus', 'missingPhones', 'knownAuthors']);
+const actions = new Set(['listPosts', 'preview', 'import', 'jobStatus', 'missingPhones', 'knownAuthors', 'needClassify', 'classify']);
 const ready = chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' });
 const APP_ORIGINS = ['https://bonbon-marketing-651e0.web.app', 'https://bonbon-marketing-651e0.firebaseapp.com'];
 const FB_HOSTS = ['www.facebook.com', 'facebook.com', 'm.facebook.com', 'web.facebook.com'];
@@ -10,6 +10,9 @@ const AUTO_ALARM = 'bb-auto';
 const AUTO_GRACE_MS = 600000;
 const MIN_BRIDGE_VERSION = '0.5';
 const PROFILE_MAX_PER_RUN = 30;
+const RECLASSIFY_RECENT_CAP = 15;
+const RECLASSIFY_FULL_CAP = 20;
+const RECLASSIFY_FULL_MAX_ROUNDS = 3;
 const ports = new Set();
 
 function cmpVer(a, b) {
@@ -44,7 +47,7 @@ async function bridge(action, input = {}) {
   const { endpoint, token } = await chrome.storage.local.get(['endpoint', 'token']);
   if (!endpoint || !token) throw Error('Chưa nối Sheet. Mở trang Kết nối Sheet của tiện ích trước.');
   const payload = {};
-  for (const key of ['postId', 'postUrl', 'ownerUrl', 'people', 'requestId', 'jobIds', 'skipAnywhere']) {
+  for (const key of ['postId', 'postUrl', 'ownerUrl', 'people', 'requestId', 'jobIds', 'skipAnywhere', 'limit']) {
     if (Object.hasOwn(input, key)) payload[key] = input[key];
   }
   const response = await fetch(endpoint, {
@@ -313,6 +316,9 @@ function createEmptySummary(mode, trigger, startedAt = Date.now()) {
     profiles: 0,
     locked: 0,
     gara: 0,
+    reclassified: 0,
+    reclassifyScanned: 0,
+    reclassifyNoKey: 0,
     jobIds: [],
     stopped: false,
     stoppedReason: '',
@@ -342,6 +348,9 @@ function normalizeSummary(saved, mode, trigger, startedAt) {
       missingPhones: Number(err.counts?.missingPhones) || 0,
     },
   };
+  merged.reclassified = Number(merged.reclassified) || 0;
+  merged.reclassifyScanned = Number(merged.reclassifyScanned) || 0;
+  merged.reclassifyNoKey = Number(merged.reclassifyNoKey) || 0;
   merged.jobIds = Array.isArray(saved.jobIds) ? [...saved.jobIds] : [];
   merged.stopped = false;
   merged.stoppedReason = '';
@@ -383,21 +392,45 @@ async function recordProfileError(errors, row, post, person, errMsg, failsState)
   const msg = String(errMsg || 'Không đọc được trang cá nhân.').slice(0, 300);
   const name = person?.name || '—';
   S.pushError(errors, 'profiles', {
-    post: post.label,
-    postId: post.id,
+    post: post?.label || '',
+    postId: post?.id || person?.postId || '',
     name,
     profile_url: person?.profile_url || '',
     error: msg,
   });
-  if (!Array.isArray(row.profileErrors)) row.profileErrors = [];
-  if (row.profileErrors.length < 10) row.profileErrors.push(name);
-  row.profileErrorCount = (row.profileErrorCount || 0) + 1;
+  if (row) {
+    if (!Array.isArray(row.profileErrors)) row.profileErrors = [];
+    if (row.profileErrors.length < 10) row.profileErrors.push(name);
+    row.profileErrorCount = (row.profileErrorCount || 0) + 1;
+  }
   if (failsState && person?.author_key) {
     failsState.map = S.bumpFails(failsState.map, person.author_key);
     await chrome.storage.local.set({ bbFails: failsState.map }).catch(e => {
       console.warn('[bb] save bbFails:', e);
     });
   }
+}
+
+async function clearProfileFail(failsState, authorKey) {
+  if (failsState && authorKey && Object.hasOwn(failsState.map, authorKey)) {
+    failsState.map = S.clearFail(failsState.map, authorKey);
+    await chrome.storage.local.set({ bbFails: failsState.map }).catch(e => {
+      console.warn('[bb] clear bbFails:', e);
+    });
+  }
+}
+
+async function scanProfile(tabId, profileUrl) {
+  await chrome.tabs.update(tabId, { url: profileUrl, active: true });
+  await waitLoaded(tabId);
+  await sleep(2500);
+  await chrome.scripting.executeScript({ target: { tabId }, files: ['core.js', 'filters.js', 'profile.js'] });
+  const [r] = await chrome.scripting.executeScript({
+    target: { tabId },
+    func: o => globalThis.BBOrganicProfile.run(o),
+    args: [{ maxPosts: 5 }],
+  });
+  return r?.result;
 }
 
 // Quét trang cá nhân (Giới thiệu + 5 bài gần nhất); nghỉ 8–20 giây giữa hai trang.
@@ -414,27 +447,13 @@ async function enrichPeople(tabId, people, budget, totalDoneBefore, post, errors
       : 'Đang xem trang cá nhân: ' + p.name + ' (còn ' + budget.left + ' lượt)';
     broadcast({ type: 'progress', phase: 'profile', msg: progressMsg });
     try {
-      await chrome.tabs.update(tabId, { url: p.profile_url, active: true });
-      await waitLoaded(tabId);
-      await sleep(2500);
-      await chrome.scripting.executeScript({ target: { tabId }, files: ['core.js', 'filters.js', 'profile.js'] });
-      const [r] = await chrome.scripting.executeScript({
-        target: { tabId },
-        func: o => globalThis.BBOrganicProfile.run(o),
-        args: [{ maxPosts: 5 }],
-      });
-      const x = r?.result;
+      const x = await scanProfile(tabId, p.profile_url);
       if (!x?.ok) {
         await recordProfileError(errors, row, post, p, x?.error || 'Không nhận được kết quả từ trang cá nhân.', failsState);
       } else {
         budget.done++;
         p.scanned = true;
-        if (failsState && p?.author_key && Object.hasOwn(failsState.map, p.author_key)) {
-          failsState.map = S.clearFail(failsState.map, p.author_key);
-          await chrome.storage.local.set({ bbFails: failsState.map }).catch(e => {
-            console.warn('[bb] clear bbFails:', e);
-          });
-        }
+        await clearProfileFail(failsState, p?.author_key);
         if (x.locked) {
           p.locked = true;
           budget.locked++;
@@ -455,6 +474,129 @@ async function enrichPeople(tabId, people, budget, totalDoneBefore, post, errors
     }
     if (run.stop) break;
     await sleep(8000 + Math.floor(Math.random() * 12000));
+  }
+}
+
+// Phân loại lại các dòng cũ chưa có nhãn gara (cột Y) từ bridge('needClassify') -> bridge('classify').
+async function reclassifyPeople({ ensureTab, mode, trigger, leftBudget, summary, failsState, doneKeys, bridgeVersion }) {
+  const isFull = mode === 'full';
+  const cap = isFull ? RECLASSIFY_FULL_CAP : RECLASSIFY_RECENT_CAP;
+  const maxRounds = isFull ? RECLASSIFY_FULL_MAX_ROUNDS : 1;
+  let left = isFull ? Infinity : Math.max(0, Number(leftBudget) || 0);
+  if (left <= 0) return;
+
+  const now0 = Date.now();
+  const { bbClassified } = await chrome.storage.local.get('bbClassified');
+  const classifiedMap = S.pruneClassified(bbClassified, now0);
+  if (bbClassified != null && (typeof bbClassified !== 'object' || Array.isArray(bbClassified) || Object.keys(bbClassified).length !== Object.keys(classifiedMap).length)) {
+    await chrome.storage.local.set({ bbClassified: classifiedMap }).catch(e => {
+      console.warn('[bb] save pruned bbClassified:', e);
+    });
+  }
+  const done = new Set(doneKeys || []);
+  for (const k of S.classifiedKeys(classifiedMap, now0)) done.add(k);
+
+  for (let round = 0; round < maxRounds; round++) {
+    if (run.stop) break;
+    if (trigger === 'auto' && !S.beforeCutoff(new Date())) {
+      summary.stopped = true;
+      summary.stoppedReason = 'Qua 17:00';
+      break;
+    }
+
+    let resp;
+    try {
+      broadcast({ type: 'progress', phase: 'reclassify', msg: 'Đang kiểm tra danh sách cần phân loại lại…' });
+      resp = await bridge('needClassify', {});
+    } catch (e) {
+      if (cmpVer(bridgeVersion, '0.6') < 0) {
+        console.warn('[bb] needClassify skipped (bridge < 0.6):', e);
+        return;
+      }
+      S.pushError(summary.errors, 'profiles', {
+        post: 'Phân loại lại',
+        postId: '',
+        name: '—',
+        profile_url: '',
+        error: String(e?.message || e).slice(0, 300),
+      });
+      return;
+    }
+
+    const noKey = Math.max(0, Number(resp?.noKey) || 0);
+    if (round === 0 || noKey > summary.reclassifyNoKey) {
+      summary.reclassifyNoKey = noKey;
+    }
+
+    const rawList = Array.isArray(resp?.people) ? resp.people : [];
+    const picked = S.pickReclassify(rawList, { left, cap, done, fails: failsState.map });
+    if (!picked.length) break;
+
+    const tabId = await ensureTab();
+    const batch = [];
+    for (let i = 0; i < picked.length; i++) {
+      if (run.stop || left <= 0) break;
+      if (trigger === 'auto' && !S.beforeCutoff(new Date())) {
+        summary.stopped = true;
+        summary.stoppedReason = 'Qua 17:00';
+        break;
+      }
+      const p = picked[i];
+      if (left !== Infinity) left--;
+      broadcast({
+        type: 'progress',
+        phase: 'reclassify',
+        msg: 'Đang phân loại lại: ' + (p.name || p.author_key) + ' (' + (i + 1) + '/' + picked.length + ')',
+      });
+      const postRef = { id: p.postId || '', label: 'Phân loại lại' };
+      try {
+        const x = await scanProfile(tabId, p.profile_url);
+        if (!x?.ok) {
+          await recordProfileError(summary.errors, null, postRef, p, x?.error || 'Không nhận được kết quả từ trang cá nhân.', failsState);
+        } else {
+          done.add(p.author_key);
+          summary.reclassifyScanned++;
+          await clearProfileFail(failsState, p.author_key);
+          batch.push(S.reclassifyPayload(p, x));
+        }
+      } catch (e) {
+        await recordProfileError(summary.errors, null, postRef, p, e?.message || e, failsState);
+      }
+      if (run.stop) break;
+      await sleep(8000 + Math.floor(Math.random() * 12000));
+    }
+
+    if (batch.length) {
+      try {
+        broadcast({ type: 'progress', phase: 'reclassify', msg: 'Đang lưu phân loại ' + batch.length + ' người vào Sheet…' });
+        const saved = await bridge('classify', { people: batch });
+        summary.reclassified += Math.max(0, Number(saved?.updated) || 0);
+        const savedAt = Date.now();
+        for (const item of batch) {
+          if (item?.author_key) classifiedMap[item.author_key] = savedAt;
+        }
+        await chrome.storage.local.set({ bbClassified: classifiedMap }).catch(e => {
+          console.warn('[bb] save bbClassified:', e);
+        });
+      } catch (e) {
+        S.pushError(summary.errors, 'profiles', {
+          post: 'Phân loại lại',
+          postId: '',
+          name: '—',
+          profile_url: '',
+          error: String(e?.message || e).slice(0, 300),
+        });
+        break;
+      }
+    } else {
+      break;
+    }
+
+    if (run.stop || left <= 0) break;
+    const total = Number(resp?.total);
+    if (Number.isFinite(total) && total <= picked.length) break;
+    if (rawList.length < cap) break;
+    if (picked.length < cap && (!Number.isFinite(total) || total <= rawList.length)) break;
   }
 }
 
@@ -653,36 +795,39 @@ async function executeRun({ mode = 'recent', days = 30, resume = false, trigger 
       summary.excludedWarnings = list.excludedWarnings;
     }
 
-    if (!postsToRun.length) {
-      if (mode === 'full' && fullState && S.fullFinished(fullState.order, fullState.done)) {
-        await chrome.storage.local.remove('bbFull');
-      }
-      summary.finishedAt = Date.now();
-      return { summary, rows, note: planNote, mode };
-    }
+    let tabId = null;
+    const ensureTab = async () => {
+      if (tabId !== null) return tabId;
+      const win = await chrome.windows.create({
+        url: 'about:blank',
+        focused: trigger !== 'auto',
+        state: 'normal',
+        width: 1200,
+        height: 900,
+      });
+      run.windowId = win.id;
+      await Promise.all([
+        chrome.storage.local.set({
+          bbRunning: {
+            windowId: win.id,
+            startedAt: summary.startedAt,
+            trigger,
+            mode,
+          },
+        }),
+        chrome.storage.session.set({ bbSessionAlive: true }),
+      ]);
+      tabId = win.tabs[0].id;
+      return tabId;
+    };
 
-    const win = await chrome.windows.create({
-      url: 'about:blank',
-      focused: trigger !== 'auto',
-      state: 'normal',
-      width: 1200,
-      height: 900,
-    });
-    run.windowId = win.id;
-    await Promise.all([
-      chrome.storage.local.set({
-        bbRunning: {
-          windowId: win.id,
-          startedAt: summary.startedAt,
-          trigger,
-          mode,
-        },
-      }),
-      chrome.storage.session.set({ bbSessionAlive: true }),
-    ]);
-    const tabId = win.tabs[0].id;
-    let carryover = 0;
+    let carryover = postsToRun.length ? 0 : (mode === 'full' ? Infinity : PROFILE_MAX_PER_RUN);
     let runScanned = null;
+    const scannedThisRun = new Set();
+
+    if (postsToRun.length) {
+      await ensureTab();
+    }
 
     for (let i = 0; i < postsToRun.length; i++) {
       if (run.stop) {
@@ -828,6 +973,9 @@ async function executeRun({ mode = 'recent', days = 30, resume = false, trigger 
 
         if (toProcess.length) {
           await enrichPeople(tabId, toProcess, postBudget, summary.profiles, post, summary.errors, row, failsState);
+          for (const p of toProcess) {
+            if (p.scanned && p.author_key) scannedThisRun.add(p.author_key);
+          }
           summary.profiles += postBudget.done;
           summary.locked += postBudget.locked;
           summary.gara += postBudget.gara;
@@ -924,6 +1072,22 @@ async function executeRun({ mode = 'recent', days = 30, resume = false, trigger 
         await chrome.storage.local.set({ bbFull: fullState });
         await pushState();
       }
+    }
+
+    if (!run.stop && !summary.stopped && (trigger !== 'auto' || S.beforeCutoff(new Date()))) {
+      const leftBudget = mode === 'full'
+        ? Infinity
+        : Math.min(carryover, Math.max(0, PROFILE_MAX_PER_RUN - summary.profiles));
+      await reclassifyPeople({
+        ensureTab,
+        mode,
+        trigger,
+        leftBudget,
+        summary,
+        failsState,
+        doneKeys: scannedThisRun,
+        bridgeVersion: list.version,
+      });
     }
 
     if (run.stop && !summary.stopped) {

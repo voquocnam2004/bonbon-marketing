@@ -188,18 +188,65 @@ function bbAddrParse_(table,text){
   out.street=(keep.join(', ')||'').replace(/\s+(phường|xã|quận|huyện|tp|thành phố|tỉnh)\s.*$/i,'').slice(0,80);
   return out;
 }
+// ---------- 0.6+ (14/12/2026): chép kết quả quét trang cá nhân giữa các dòng cùng authorKey; bổ sung dữ liệu cũ; phân loại lại
+const BBD_LOCK_KEYS_=['tx','updateTx','quickFill'];
+const BBD_BOSUNG_BATCH_=60;
+function bbValidPhone_(x){return /^(?:0[35789]\d{8}|02\d{9})$/.test(String(x||''));}
+// Nhãn "Gara – Tên: X" mà X bị bộ lọc tên gara loại => nhãn rác.
+// Câu văn bị nhận nhầm là tên (động từ/liên từ tiếng Việt, "tại nhà"): bbGaraOk_ một mình chưa chặn hết.
+const BBD_SENTENCE_=/(?:^| )(?:tai nha|roi|bang khan|ma khong)(?: |$)/;
+function bbLabelJunk_(label){const m=bb7Text(label).match(/^Gara – Tên:\s*(.*)$/);return !!m&&(!bbGaraOk_(m[1])||BBD_SENTENCE_.test(bbFold_(m[1])));}
+function bbCleanLabel_(label){const t=bb7Text(label);return bbLabelJunk_(t)?'Gara':t;}
+// Gắn cột Y (nhãn) vào từng record: r.y
+function bbAttachY_(raw){
+  const last=raw.raw.getLastRow(),vals=last>=2?raw.raw.getRange(2,25,last-1,1).getValues():[];
+  raw.records.forEach(r=>{r.y=bb7Text((vals[r.row-2]||[''])[0]);});
+}
+function bbScanIndex_(records){const m=new Map();for(const r of records){const o=r.snap&&r.snap.commentImport;if(!o||!o.authorKey||o.profileScanned!==true)continue;if(!m.has(o.authorKey))m.set(o.authorKey,[]);m.get(o.authorKey).push(r);}return m;}
+// Chép kết quả quét từ các dòng nguồn (cùng authorKey, profileScanned) sang dòng đích t={row,v,y}. Chỉ trả các ô đích đang trống. Chưa xét khoá bàn giao/công thức (người gọi lo).
+// Trả {cells:{cột1based:giá trị},from:số dòng nguồn} hoặc null.
+function bbScanCopy_(t,sources){
+  const infos=(sources||[]).filter(s=>s!==t&&s.row!==t.row&&s.snap&&s.snap.commentImport&&s.snap.commentImport.profileScanned===true).map(s=>({s,ph:bb7Phones(s.v[5]).filter(bbValidPhone_),g:bbGaraOk_(bb7Text(s.v[6])),st:bbAddrOk_(bb7Text(s.v[7])),wd:bbAddrJunk_(bb7Text(s.v[8]))?'':bb7Text(s.v[8]),pv:bbAddrJunk_(bb7Text(s.v[9]))?'':bb7Text(s.v[9]),y:bb7Text(s.y),d:bb7Text(s.v[3])}));
+  // Chỉ coi là "đã quét thật" khi dòng nguồn có dấu vết kết quả (dòng bị bỏ qua quét cũng mang cờ profileScanned nhưng trống trơn).
+  const real=infos.filter(i=>i.ph.length||i.g||i.st||i.wd||i.pv||i.y||i.d);
+  if(!real.length)return null;
+  const cells={},tp=bb7Phones(t.v[5]).filter(bbValidPhone_);let phones=tp;
+  if(!bb7Text(t.v[5])){const i=real.find(x=>x.ph.length);if(i){phones=i.ph;cells[6]=i.ph.join('\n');}}
+  if(!bb7Text(t.v[6])){const i=real.find(x=>x.g);if(i)cells[7]=i.g;}
+  if(!bb7Text(t.v[7])){const i=real.find(x=>x.st);if(i)cells[8]=i.st;}
+  if(!bb7Text(t.v[8])){const i=real.find(x=>x.wd);if(i)cells[9]=i.wd;}
+  if(!bb7Text(t.v[9])){const i=real.find(x=>x.pv);if(i)cells[10]=i.pv;}
+  if(!bb7Text(t.v[3])){
+    if(phones.length)cells[4]='Có';
+    else if(!bb7Text(t.v[6])&&!cells[7]&&!bb7Text(t.v[7])&&!cells[8]&&!bb7Text(t.v[8])&&!cells[9]&&!bb7Text(t.v[9])&&!cells[10])cells[4]=BBD_REPLY_NODATA_;
+  }
+  if(phones.length&&!bb7Text(t.v[10]))cells[11]='Done';
+  if(!bb7Text(t.y)){const i=real.find(x=>x.y&&!bbLabelJunk_(x.y));if(i)cells[25]=i.y;}
+  return Object.keys(cells).length?{cells,from:real[0].s.row}:null;
+}
+// Việc 1: người gửi kèm cờ skipped_scan => bổ sung dữ liệu từ dòng đã quét ở bài khác (chỉ điền chỗ trống của p).
+function bbEnrichSkipped_(p,sources,exceptRow){
+  const t={row:-1,v:Array(24).fill(''),y:p.label||''};
+  t.v[3]=p.reply||'';t.v[5]=p.phones.join('\n');t.v[6]=p.gara||'';t.v[7]=p.addr.street||'';t.v[8]=p.addr.ward||'';t.v[9]=p.addr.province||'';t.v[10]=p.phones.length?'Done':'';
+  const cp=bbScanCopy_(t,(sources||[]).filter(s=>s.row!==exceptRow));if(!cp)return false;
+  const c=cp.cells;
+  if(c[6])p.phones=c[6].split('\n');if(c[7])p.gara=c[7];if(c[8])p.addr.street=c[8];if(c[9])p.addr.ward=c[9];if(c[10])p.addr.province=c[10];if(c[4])p.reply=c[4];if(c[25])p.label=c[25];
+  p.copiedFrom=cp.from;return true;
+}
 function bbDesktopPlan_(ss,body){
   const post=bbDesktopPosts_(ss).find(p=>p.id===body.postId);if(!post||post.url.trim()!==String(body.postUrl||'').trim())throw Error('Post đã đổi hoặc chưa khớp danh sách. Tải lại bài.');
   const owner=bbDesktopProfile_(body.ownerUrl);if(!owner)throw Error('Cần link hồ sơ người đăng bài để loại khỏi kết quả.');
   if(!Array.isArray(body.people)||body.people.length<1||body.people.length>300)throw Error('Mỗi lượt cần 1–300 người.');
   const seeding=bbDesktopSeeding_(ss),table=bbAddrTable_(ss),incoming=[],seen=new Set();let seedingSkipped=0,nameRejected=0,anonSkipped=0,handoverSkipped=0;
   for(const p of body.people){const name=bb7Text(p.name),key=bbDesktopProfile_(p.profile_url);if(!name||name.length>200||String(p.profile_url||'').length>2048||!key||key.length>200||key!==p.author_key)throw Error('Tên hoặc mã người bình luận chưa hợp lệ.');if(p.skipped_scan!==undefined&&typeof p.skipped_scan!=='boolean')throw Error('Cờ skipped_scan chưa hợp lệ.');if(key===owner||seen.has(key))continue;if(bbJunkName_(name)){nameRejected++;continue;}let shown=name;if(bbAnonName_(name,p.profile_url)){const ph=bbDesktopPhones_(p.phones);if(!ph.length){anonSkipped++;continue;}shown='Ẩn danh ('+ph[0]+')';}seen.add(key);if(seeding.keys.has(key)){seedingSkipped++;continue;}
-    const lbl=bbDesktopText_(p.gara_label,20),why=bbDesktopText_(p.gara_reason,150),label=['Gara','Có thể','Không phải'].includes(lbl)?lbl+(why?' – '+why:''):'';const gara=bbDesktopGaraName_(p.gara_name),addr=bbAddrParse_(table,p.address),phones=bbDesktopPhones_(p.phones),scanned=p.scanned===true||p.locked===true,skippedScan=p.skipped_scan===true;
+    const lbl=bbDesktopText_(p.gara_label,20),why=bbDesktopText_(p.gara_reason,150),label=['Gara','Có thể','Không phải'].includes(lbl)?bbCleanLabel_(lbl+(why?' – '+why:'')):'';const gara=bbDesktopGaraName_(p.gara_name),addr=bbAddrParse_(table,p.address),phones=bbDesktopPhones_(p.phones),scanned=p.scanned===true||p.locked===true,skippedScan=p.skipped_scan===true;
     const reply=phones.length?'Có':(scanned&&!gara&&!addr.street&&!addr.ward&&!addr.province?BBD_REPLY_NODATA_:'');
     incoming.push({name:shown,key,url:p.profile_url,phones,gara,addr,reply,label,lbl,why,scanned,skippedScan,locked:p.locked===true,rawAddress:bbAddrOk_(bbDesktopText_(p.address,200))});}
   const raw=bb82ReadRaw(ss),existing=new Map(),manual=new Map();
   for(const r of raw.records){const origin=r.snap.commentImport;if(origin){if(!origin.postId||!origin.authorKey)throw Error('Dấu nguồn bình luận thiếu thông tin; chưa nhập thêm.');if(origin.postId===post.id){if(existing.has(origin.authorKey))throw Error('Trùng định danh Facebook trong cùng Post; cần đối chiếu.');existing.set(origin.authorKey,r);}}
     else if(r.v[17]===post.id||bb7Text(r.v[1])===bb7Text(post.label)){const name=bb7Key(r.v[2]);if(name){if(!manual.has(name))manual.set(name,[]);manual.get(name).push(r.row);}}}
+  let copiedFromScanned=0;const skippedPeople=incoming.filter(p=>p.skippedScan&&!p.scanned);
+  if(skippedPeople.length){bbAttachY_(raw);const idx=bbScanIndex_(raw.records);for(const p of skippedPeople)if(bbEnrichSkipped_(p,idx.get(p.key),existing.has(p.key)?existing.get(p.key).row:-1))copiedFromScanned++;}
   const add=[],updates=[],manualReview=[];let existingCount=0;
   for(const p of incoming){
     if(existing.has(p.key)){existingCount++;const r=existing.get(p.key);if(r.v[12]===true)continue;
@@ -217,7 +264,7 @@ function bbDesktopPlan_(ss,body){
       if(!bb7Text(r.v[7])&&p.addr.street)cells[8]=p.addr.street;
       if(!bb7Text(r.v[8])&&p.addr.ward)cells[9]=p.addr.ward;
       if(!bb7Text(r.v[9])&&p.addr.province)cells[10]=p.addr.province;
-      const reply=hasPhone?'Có':p.reply;if(!bb7Text(r.v[3])&&reply)cells[4]=reply;
+      const reply=hasPhone?'Có':(p.reply===BBD_REPLY_NODATA_&&[6,7,8,9].some(i=>bb7Text(r.v[i]))?'':p.reply);if(!bb7Text(r.v[3])&&reply)cells[4]=reply;
       if(!bb7Text(r.v[10])&&hasPhone)cells[11]='Done';
       }
       if(p.label&&!bb7Text(raw.raw.getRange(r.row,25).getValue()))cells[25]=p.label;
@@ -227,7 +274,7 @@ function bbDesktopPlan_(ss,body){
       continue;}
     if(manual.has(bb7Key(p.name))){manualReview.push({name:p.name,rows:manual.get(bb7Key(p.name))});continue;}
     add.push(p);}
-  return {post,raw,add,updates,incoming,manualReview,existingCount,seedingSkipped,nameRejected,anonSkipped,handoverSkipped};
+  return {post,raw,add,updates,incoming,manualReview,existingCount,seedingSkipped,nameRejected,anonSkipped,handoverSkipped,copiedFromScanned};
 }
 function bbDesktopMissing_(ss,body){
   const post=bbDesktopPosts_(ss).find(p=>p.id===body.postId);if(!post)throw Error('Không tìm thấy Post.');
@@ -253,11 +300,13 @@ function bbDesktopKnownAuthors_(ss,body){
   return {ok:true,keys:list,pending:[...pending],scannedAnywhere:[...scannedAnywhere],count:list.length};
 }
 function bbDesktopAction_(ss,body){
-  if(body.action==='listPosts'){const seeding=bbDesktopSeeding_(ss);return {ok:true,version:'0.5',runtime:BB8.version,posts:bbDesktopPosts_(ss),excluded:[...seeding.keys],excludedWarnings:seeding.warnings};}
+  if(body.action==='listPosts'){const seeding=bbDesktopSeeding_(ss);return {ok:true,version:'0.6',runtime:BB8.version,posts:bbDesktopPosts_(ss),excluded:[...seeding.keys],excludedWarnings:seeding.warnings};}
   if(body.action==='missingPhones')return bbDesktopMissing_(ss,body);
   if(body.action==='knownAuthors')return bbDesktopKnownAuthors_(ss,body);
+  if(body.action==='needClassify')return bbNeedClassify_(ss);
+  if(body.action==='classify')return bbClassifyApply_(ss,body);
   if(!['preview','import'].includes(body.action))throw Error('Hành động chưa hỗ trợ.');
-  const plan=bbDesktopPlan_(ss,body),summary={ok:true,newCount:plan.add.length,phoneUpdates:plan.updates.filter(u=>u.cells[6]).length,rowUpdates:plan.updates.length,existingCount:plan.existingCount,seedingSkipped:plan.seedingSkipped,nameRejected:plan.nameRejected,anonSkipped:plan.anonSkipped,handoverSkipped:plan.handoverSkipped,nameFixes:plan.updates.filter(u=>u.cells[3]).length,manualReview:plan.manualReview};
+  const plan=bbDesktopPlan_(ss,body),summary={ok:true,newCount:plan.add.length,phoneUpdates:plan.updates.filter(u=>u.cells[6]).length,rowUpdates:plan.updates.length,existingCount:plan.existingCount,seedingSkipped:plan.seedingSkipped,nameRejected:plan.nameRejected,anonSkipped:plan.anonSkipped,handoverSkipped:plan.handoverSkipped,copiedFromScanned:plan.copiedFromScanned,nameFixes:plan.updates.filter(u=>u.cells[3]).length,manualReview:plan.manualReview};
   if(body.action==='preview')return summary;
   if(!plan.add.length&&!plan.updates.length)return {...summary,added:0,phonesUpdated:0,rowsUpdated:0};
   if(typeof Sheets==='undefined')throw Error('Bật dịch vụ Google Sheets API trong Apps Script trước khi nhập. Chưa ghi dữ liệu.');
@@ -502,6 +551,15 @@ const BBD_JOB_='BBORG_DESKTOP_JOB_';
 function bbDesktopWeb_(ss,body){
   const props=PropertiesService.getScriptProperties();
   if(body.action==='jobStatus'){if(!Array.isArray(body.jobIds)||body.jobIds.length>50)throw Error('Danh sách việc chưa hợp lệ.');return {ok:true,jobs:body.jobIds.map(id=>{if(!/^BBORG_DESKTOP_JOB_[A-Za-z0-9-]+$/.test(id))throw Error('Mã việc chưa hợp lệ.');const v=props.getProperty(id);if(!v)return {id,state:'UNKNOWN'};const j=JSON.parse(v);return {id,state:j.state,result:j.result||null,error:j.error||''};})};}
+  if(body.action==='classify'){
+    const plan=bbClassifyPlan_(ss,body);if(!plan.updates.length)return {ok:true,queued:false,updated:0,skipped:plan.skipped.length};
+    const all=props.getProperties(),backlog=Object.keys(all).filter(k=>k.startsWith(BBD_JOB_)&&!['DONE','ERROR'].includes(JSON.parse(all[k]).state));if(backlog.length>25)throw Error('Còn nhiều lượt đang chờ; đợi đối soát chạy xong trước khi gửi tiếp.');
+    const slim=body.people.map(x=>({profile_url:String(x.profile_url||'').slice(0,300),author_key:x.author_key,gara_label:x.gara_label,gara_reason:String(x.gara_reason||'').slice(0,150),gara_name:String(x.gara_name||'').slice(0,100),address:String(x.address||'').slice(0,150),locked:x.locked===true}));
+    const jobs=[];let chunk=[];for(const it of slim){const next=[...chunk,it];if(chunk.length&&unescape(encodeURIComponent(JSON.stringify({action:'classify',people:next}))).length>6000){jobs.push(chunk);chunk=[it];}else chunk=next;}if(chunk.length)jobs.push(chunk);
+    if(jobs.length+backlog.length>40)throw Error('Hàng đợi đã đầy; đợi lượt đối soát trước khi gửi thêm.');
+    const rid=Utilities.getUuid(),jobIds=[];jobs.forEach((people,i)=>{const id=BBD_JOB_+rid+'-'+i;props.setProperty(id,JSON.stringify({state:'PENDING',requestId:rid,createdAt:new Date().toISOString(),payload:{action:'classify',people},attempts:0}));jobIds.push(id);});
+    return {ok:true,queued:true,jobIds,updated:plan.updates.length,skipped:plan.skipped.length};
+  }
   if(body.action!=='import')return bbDesktopAction_(ss,body);
   if(!/^[a-f0-9]{64}$/.test(String(body.requestId||'')))throw Error('Thiếu mã yêu cầu từ ứng dụng.');
   const all=props.getProperties(),prior=Object.keys(all).filter(k=>k.startsWith(BBD_JOB_)).map(k=>({id:k,v:JSON.parse(all[k])})).filter(x=>x.v.requestId===body.requestId);
@@ -524,7 +582,7 @@ function bbDesktopProcessPending_(ss){
       if(['DONE','ERROR'].includes(j.state)){if(Date.now()-Date.parse(j.createdAt)>14*86400000)props.deleteProperty(id);continue;}
       if(result.processed>=2||Date.now()-start>15000)break;
       j.state='PROCESSING';j.attempts=(j.attempts||0)+1;props.setProperty(id,JSON.stringify(j));
-      try{const r=bbDesktopAction_(ss,j.payload);props.setProperty(id,JSON.stringify({state:'DONE',requestId:j.requestId,createdAt:j.createdAt,result:{added:r.added,phonesUpdated:r.phonesUpdated||0,rowsUpdated:r.rowsUpdated||0,existingCount:r.existingCount,seedingSkipped:r.seedingSkipped||0,manualReview:r.manualReview},completedAt:new Date().toISOString()}));result.added+=r.added;result.phonesUpdated+=r.phonesUpdated||0;result.rowsUpdated+=r.rowsUpdated||0;}
+      try{const r=bbDesktopAction_(ss,j.payload);props.setProperty(id,JSON.stringify({state:'DONE',requestId:j.requestId,createdAt:j.createdAt,result:{added:r.added||0,updated:r.updated||0,phonesUpdated:r.phonesUpdated||0,rowsUpdated:r.rowsUpdated||0,existingCount:r.existingCount,seedingSkipped:r.seedingSkipped||0,manualReview:r.manualReview},completedAt:new Date().toISOString()}));result.added+=r.added||0;result.phonesUpdated+=r.phonesUpdated||0;result.rowsUpdated+=r.rowsUpdated||0;}
       catch(e){j.error=String(e.message||e).slice(0,300);j.state=j.attempts>=3?'ERROR':'PENDING';props.setProperty(id,JSON.stringify(j));result.errors++;}
       result.processed++;
     }return result;
@@ -592,4 +650,144 @@ function bonbonGoKet(){
   });
   report.customerDataChanged=report.daDienO.length>0;report.snapshotChanged=report.daLamMoi.length+report.daDienO.length>0;report.dongBoHaiChieuBat=bb81Enabled();
   console.log(JSON.stringify(report));return report;
+}
+
+// ===== 0.6 (14/12/2026): Việc 2 — bổ sung dữ liệu cũ bằng luật mới (chạy tay) =====
+// Thứ tự: bonbonBoSungDongCuXemTruoc -> bonbonBoSungDongCu (lặp tới khi conLai=0) -> menu "Organic — Đối soát" (ghi bằng Sheets API không kích hoạt onEdit).
+// Chỉ ghi ô TRỐNG (trừ việc xoá nhãn Y rác); bỏ qua dòng lưu trữ (M=TRUE), dòng đã sang MKT LEAD (S), dòng đang tx PREPARED, ô có công thức.
+//  a) SĐT hợp lệ mà D trống -> D='Có'; K trống -> K='Done'.
+//  b) không SĐT, D trống, có dòng cùng authorKey đã quét -> chép kết quả như việc 1 (và Y trống + dòng nguồn có nhãn tốt -> chép Y).
+//  c) Y dạng "Gara – Tên: X" mà X bị bộ lọc tên gara loại -> xoá Y (để lượt phân loại lại điền).
+function bbColLetter_(c){return String.fromCharCode(64+c);}
+// Thuần: records (có r.y), fx(row) -> mảng công thức 25 cột. Trả {write,skip}.
+function bbBoSungBuild_(records,fx,seedingKeys){
+  const idx=bbScanIndex_(records),write=[],skip=[],lyDoBoQua=[];
+  for(const r of records){
+    if(r.v[12]===true||bb7Text(r.v[18]))continue;
+    const f=(fx&&fx(r.row))||[],cells={},kinds=new Set(),o=r.snap&&r.snap.commentImport;
+    const blank=c=>!bb7Text(c===25?r.y:r.v[c-1])&&!f[c-1];
+    const own=bb7Phones(r.v[5]).filter(bbValidPhone_);
+    if(own.length){
+      // (a) bỏ seeding, ẩn danh, nhãn "Không phải": không tự gắn Có/Done (liệt kê ở lyDoBoQua)
+      const why=o&&o.authorKey&&seedingKeys&&seedingKeys.has(o.authorKey)?'thuộc seeding':bbAnonName_(r.v[2],o&&o.profileUrl)?'tên ẩn danh':/^Không phải/.test(r.y||'')?'Y bắt đầu "Không phải"':'';
+      if(why)lyDoBoQua.push({row:r.row,name:bb7Text(r.v[2]),reason:why});
+      else{if(blank(4)){cells[4]='Có';kinds.add('a');}if(blank(11)){cells[11]='Done';kinds.add('a');}}
+    }else if(o&&o.authorKey&&!bb7Text(r.v[5])&&!f[5]){
+      const cp=bbScanCopy_(r,idx.get(o.authorKey)||[]);
+      if(cp)for(const c of Object.keys(cp.cells).map(Number)){
+        if(!blank(c))continue;
+        if(c===4&&bb7Text(r.v[3]))continue;
+        cells[c]=cp.cells[c];kinds.add('b');
+      }
+    }
+    if(o&&o.authorKey&&blank(25)&&!cells[25]){const cp=bbScanCopy_(r,idx.get(o.authorKey)||[]);if(cp&&cp.cells[25]){cells[25]=cp.cells[25];kinds.add('b');}}
+    if(r.y&&!f[24]&&bbLabelJunk_(r.y)){cells[25]='';kinds.add('c');}
+    const cols=Object.keys(cells).map(Number).sort((a,b)=>a-b);if(!cols.length)continue;
+    const reasons=[];if(!r.noteId||!r.v[15]||r.noteId!==r.v[15])reasons.push('thiếu hoặc lệch neo RAW');
+    const sn=r.snap||{};if(BBD_LOCK_KEYS_.some(k=>sn[k]&&sn[k].state==='PREPARED'))reasons.push('đang bàn giao (PREPARED)');
+    const name=bb7Text(r.v[2]);
+    if(reasons.length){skip.push({row:r.row,name,reason:reasons.join('; ')});continue;}
+    write.push({row:r.row,id:r.noteId,name,cols:cols.map(bbColLetter_),cells,kinds:[...kinds].sort(),junkBefore:cells[25]===''?r.y:''});
+  }
+  return {write,skip,lyDoBoQua};
+}
+function bbBoSungPlan_(ss){
+  const raw=bb82ReadRaw(ss);bbAttachY_(raw);const last=raw.raw.getLastRow(),fm=last>=2?raw.raw.getRange(2,1,last-1,25).getFormulas():[];
+  const b=bbBoSungBuild_(raw.records,row=>fm[row-2],bbDesktopSeeding_(ss).keys);return {raw:raw.raw,write:b.write,skip:b.skip,lyDoBoQua:b.lyDoBoQua};
+}
+function bbBoSungReport_(plan){
+  return {tongDongSeGhi:plan.write.length,loNay:Math.min(plan.write.length,BBD_BOSUNG_BATCH_),conLaiSauLoNay:Math.max(0,plan.write.length-BBD_BOSUNG_BATCH_),dongSeGhi:plan.write.map(w=>({row:w.row,ten:w.name,cot:w.cols.join(','),loai:w.kinds.join(''),junkBefore:w.junkBefore||''})),boQua:plan.skip,lyDoBoQua:plan.lyDoBoQua||[],customerDataChanged:false};
+}
+function bonbonBoSungDongCuXemTruoc(){
+  bb8Owner();const rep=bbBoSungReport_(bbBoSungPlan_(SpreadsheetApp.openById(BB8.sourceId)));console.log(JSON.stringify(rep));return rep;
+}
+// Ghi các ô theo requests (Sheets API); kiểm neo RAW/cột P/ô còn trống ngay trước khi ghi, rồi đọc lại xác nhận. Dùng chung việc 2 và việc 3.
+function bbWriteCells_(ss,raw,items,report){
+  const requests=[],okItems=[],TEXT={type:'TEXT'};
+  for(const t of items){
+    const live=raw.getRange(t.row,1,1,25),vals=live.getValues()[0],fx=live.getFormulas()[0];
+    if(bb8KeyNote(raw.getRange(t.row,3).getNote(),'RAW')!==t.id||vals[15]!==t.id||vals[12]===true||bb7Text(vals[18])){report.boQua.push({row:t.row,reason:'dòng vừa thay đổi'});continue;}
+    if(t.kinds&&t.kinds.includes('d')){ // phân loại lại: kiểm lại lúc ghi, dòng vừa bị khoá bàn giao thì chỉ giữ cột Y
+      let sn;try{sn=bb8Snapshot(vals[23]);}catch(e){report.boQua.push({row:t.row,reason:'snapshot không đọc được'});continue;}
+      if(BBD_LOCK_KEYS_.some(k=>sn[k]&&sn[k].state==='PREPARED')||bb7Text(vals[18])){for(const c of Object.keys(t.cells).map(Number))if(c<25)delete t.cells[c];}
+      if(!Object.keys(t.cells).length)continue;
+    }
+    const cols=Object.keys(t.cells).map(Number);
+    if(cols.some(c=>fx[c-1]||(t.cells[c]===''?!bbLabelJunk_(vals[c-1]):bb7Text(vals[c-1])!==''))){report.boQua.push({row:t.row,reason:'ô vừa được sửa hoặc có công thức; chưa ghi'});continue;}
+    for(const c of cols){const cell=t.cells[c]===''?{}:{userEnteredValue:{stringValue:t.cells[c]}};if(c===6&&t.cells[c]!=='')cell.userEnteredFormat={numberFormat:TEXT};
+      requests.push({updateCells:{range:{sheetId:raw.getSheetId(),startRowIndex:t.row-1,endRowIndex:t.row,startColumnIndex:c-1,endColumnIndex:c},rows:[{values:[cell]}],fields:c===6&&t.cells[c]!==''?'userEnteredValue,userEnteredFormat.numberFormat':'userEnteredValue'}});}
+    okItems.push(t);
+  }
+  if(!requests.length)return okItems;
+  Sheets.Spreadsheets.batchUpdate({requests},ss.getId());SpreadsheetApp.flush();
+  for(const t of okItems)for(const c of Object.keys(t.cells).map(Number))if(bb7Text(raw.getRange(t.row,c).getValue())!==bb7Text(t.cells[c]))throw Error('Chưa xác nhận ghi dòng '+t.row+' cột '+bbColLetter_(c)+'; chạy xem trước lại.');
+  return okItems;
+}
+function bonbonBoSungDongCu(){
+  bb8Owner();if(typeof Sheets==='undefined')throw Error('Bật dịch vụ Google Sheets API trong Apps Script trước. Chưa ghi dữ liệu.');
+  const ss=SpreadsheetApp.openById(BB8.sourceId),lock=LockService.getDocumentLock();
+  if(!lock.tryLock(5000))throw Error('Đang có lượt xử lý khác; thử lại sau.');
+  const report={daGhi:[],boQua:[],conLai:0,huongDan:'Ghi bằng Sheets API không kích hoạt onEdit: chạy menu "Organic — Đối soát" sau khi xong; chạy lại hàm này nếu conLai>0.'};
+  try{
+    const plan=bbBoSungPlan_(ss),batch=plan.write.slice(0,BBD_BOSUNG_BATCH_);report.conLai=Math.max(0,plan.write.length-batch.length);report.boQua=plan.skip.slice();report.lyDoBoQua=plan.lyDoBoQua||[];
+    const done=bbWriteCells_(ss,plan.raw,batch,report);report.daGhi=done.map(t=>({row:t.row,ten:t.name,cot:t.cols.join(','),loai:t.kinds.join(''),junkBefore:t.junkBefore||''}));
+    return report;
+  }finally{try{console.log(JSON.stringify(report));}finally{lock.releaseLock();}}
+}
+
+// ===== 0.6: Việc 3 — phân loại lại người đã nhập mà cột Y trống =====
+// needClassify: danh sách người (có authorKey, Y trống, chưa lưu trữ; chưa có dòng nào cùng authorKey mang nhãn tốt) tối đa 40.
+function bbNeedClassify_(ss){
+  const raw=bb82ReadRaw(ss);bbAttachY_(raw);const seeding=bbDesktopSeeding_(ss);
+  const labeled=new Set(),seen=new Set(),people=[];let total=0,noKey=0;
+  for(const r of raw.records){const o=r.snap&&r.snap.commentImport;if(o&&o.authorKey&&r.y&&!bbLabelJunk_(r.y))labeled.add(o.authorKey);}
+  for(const r of raw.records){
+    if(r.v[12]===true||r.y||bb7Text(r.v[18])||BBD_LOCK_KEYS_.some(k=>r.snap&&r.snap[k]&&r.snap[k].state==='PREPARED'))continue;
+    const name=bb7Text(r.v[2]),o=r.snap&&r.snap.commentImport;
+    if(!o||!o.authorKey){if(name&&!bbAnonName_(name,''))noKey++;continue;}
+    const key=o.authorKey;
+    if(seen.has(key)||labeled.has(key)||seeding.keys.has(key)||!o.profileUrl||bbDesktopProfile_(o.profileUrl)!==key||bbAnonName_(name,o.profileUrl))continue;
+    seen.add(key);total++;
+    if(people.length<40)people.push({profile_url:o.profileUrl,author_key:key,postId:o.postId||'',row:r.row,name});
+  }
+  return {ok:true,people,total,noKey};
+}
+// classify: chỉ điền Y (và gara/địa chỉ nếu ô trống, dòng không bị khoá bàn giao).
+function bbClassifyPlan_(ss,body){
+  if(!Array.isArray(body.people)||body.people.length<1||body.people.length>40)throw Error('Mỗi lượt phân loại cần 1–40 người.');
+  const table=bbAddrTable_(ss),items=new Map();
+  for(const p of body.people){
+    const key=bbDesktopProfile_(p.profile_url);if(!key||key!==p.author_key||String(p.profile_url||'').length>2048)throw Error('Mã người cần phân loại chưa hợp lệ.');
+    const lbl=bbDesktopText_(p.gara_label,20),why=bbDesktopText_(p.gara_reason,150);const ok=['Gara','Có thể','Không phải'].includes(lbl); // không có nhãn: trang khóa hoặc không đủ dấu hiệu -> nhãn trung hòa để không quét lại
+    items.set(key,{label:ok?bbCleanLabel_(lbl+(why?' – '+why:'')):(p.locked===true?'Chưa rõ – trang cá nhân bị khóa':'Chưa rõ – không đủ dấu hiệu'),gara:ok?bbDesktopGaraName_(p.gara_name):'',addr:bbAddrParse_(table,p.address)});
+  }
+  const raw=bb82ReadRaw(ss);bbAttachY_(raw);const seeding=bbDesktopSeeding_(ss),last=raw.raw.getLastRow(),fm=last>=2?raw.raw.getRange(2,1,last-1,25).getFormulas():[];
+  return {raw:raw.raw,...bbClassifyBuild_(raw.records,items,seeding.keys,row=>fm[row-2],bb81Enabled())};
+}
+// Thuần: records có r.y; items Map(authorKey -> {label,gara,addr}).
+function bbClassifyBuild_(records,items,seedingKeys,fx,syncEnabled){
+  const updates=[],skipped=[];
+  for(const r of records){
+    const o=r.snap&&r.snap.commentImport;if(!o||!items.has(o.authorKey)||(seedingKeys&&seedingKeys.has(o.authorKey))||r.v[12]===true)continue;
+    if(!r.noteId||!r.v[15]||r.noteId!==r.v[15]){skipped.push({row:r.row,reason:'thiếu hoặc lệch neo RAW'});continue;}
+    const it=items.get(o.authorKey),f=(fx&&fx(r.row))||[],sn=r.snap,pending=BBD_LOCK_KEYS_.some(k=>sn[k]&&sn[k].state==='PREPARED'),linked=!!bb7Text(r.v[18]),syncOk=!!(sn.tx&&sn.tx.state==='COMMITTED'&&sn.baseline&&syncEnabled),lock=pending||(linked&&!syncOk),cells={};
+    if(!r.y&&!f[24]&&it.label)cells[25]=it.label;
+    if(!lock){
+      if(!bb7Text(r.v[6])&&!f[6]&&it.gara)cells[7]=it.gara;
+      if(!bb7Text(r.v[7])&&!f[7]&&it.addr.street)cells[8]=it.addr.street;
+      if(!bb7Text(r.v[8])&&!f[8]&&it.addr.ward)cells[9]=it.addr.ward;
+      if(!bb7Text(r.v[9])&&!f[9]&&it.addr.province)cells[10]=it.addr.province;
+    }
+    if(Object.keys(cells).length)updates.push({row:r.row,id:r.noteId,name:bb7Text(r.v[2]),cols:Object.keys(cells).map(Number).sort((a,b)=>a-b).map(bbColLetter_),cells,kinds:['d']});
+  }
+  return {updates,skipped};
+}
+function bbClassifyApply_(ss,body){
+  if(typeof Sheets==='undefined')throw Error('Bật dịch vụ Google Sheets API trong Apps Script trước khi phân loại lại. Chưa ghi dữ liệu.');
+  const lock=LockService.getDocumentLock();if(!lock.tryLock(5000))throw Error('Đang có lượt xử lý khác; thử lại sau.');
+  try{
+    const plan=bbClassifyPlan_(ss,body);if(!plan.updates.length)return {ok:true,updated:0,skipped:plan.skipped.length};
+    const report={boQua:[]},done=bbWriteCells_(ss,plan.raw,plan.updates,report);
+    return {ok:true,updated:done.length,skipped:plan.skipped.length+report.boQua.length};
+  }finally{lock.releaseLock();}
 }

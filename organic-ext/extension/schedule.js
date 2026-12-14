@@ -304,6 +304,76 @@
     return !isHiddenIncomplete(result, warnMs);
   }
 
+  const CLASSIFIED_TTL_MS = 30 * 86400000;
+
+  function pruneClassified(map, now = Date.now(), ttlMs = CLASSIFIED_TTL_MS) {
+    const out = {};
+    if (!map || typeof map !== 'object' || Array.isArray(map)) return out;
+    const rawTs = now == null ? Date.now() : (now instanceof Date ? now.getTime() : Number(now));
+    const ref = Number.isFinite(rawTs) ? rawTs : Date.now();
+    const rawTtl = ttlMs == null ? CLASSIFIED_TTL_MS : Number(ttlMs);
+    const limit = Number.isFinite(rawTtl) && rawTtl >= 0 ? rawTtl : CLASSIFIED_TTL_MS;
+    for (const [k, at] of Object.entries(map)) {
+      const key = typeof k === 'string' ? k.trim() : '';
+      if (!key) continue;
+      if (typeof at !== 'number' || !Number.isFinite(at) || at < 0) continue;
+      if (ref - at > limit) continue;
+      out[key] = at;
+    }
+    return out;
+  }
+
+  function classifiedKeys(map, now = Date.now(), ttlMs = CLASSIFIED_TTL_MS) {
+    return new Set(Object.keys(pruneClassified(map, now, ttlMs)));
+  }
+
+  function pickReclassify(list, opts = {}) {
+    const rawCap = opts?.cap === undefined ? 15 : Number(opts.cap);
+    const cap = rawCap === Infinity ? Infinity : (Number.isFinite(rawCap) ? Math.max(0, Math.floor(rawCap)) : 0);
+    const rawLeft = opts?.left === undefined || opts?.left === null ? Infinity : Number(opts.left);
+    const left = rawLeft === Infinity ? Infinity : (Number.isFinite(rawLeft) ? Math.max(0, Math.floor(rawLeft)) : 0);
+    const limit = Math.min(cap, left);
+    if (limit <= 0) return [];
+
+    const doneSet = toKeySet(opts?.done);
+    const fails = opts?.fails;
+    const failLimit = Number.isFinite(opts?.failLimit) ? opts.failLimit : 2;
+    const getFail = key => {
+      if (!fails) return 0;
+      const entry = fails instanceof Map ? fails.get(key) : fails[key];
+      return failCount(entry);
+    };
+
+    const seen = new Set();
+    const out = [];
+    for (const p of Array.isArray(list) ? list : []) {
+      if (!p || typeof p !== 'object') continue;
+      const key = typeof p.author_key === 'string' ? p.author_key.trim() : '';
+      const url = typeof p.profile_url === 'string' ? p.profile_url.trim() : '';
+      if (!key || !url) continue;
+      if (seen.has(key) || doneSet.has(key) || getFail(key) >= failLimit) continue;
+      seen.add(key);
+      out.push(p);
+      if (out.length >= limit) break;
+    }
+    return out;
+  }
+
+  function reclassifyPayload(p, x) {
+    const locked = !!x?.locked;
+    return {
+      profile_url: String(p?.profile_url || ''),
+      author_key: String(p?.author_key || ''),
+      postId: p?.postId || '',
+      gara_label: locked ? '' : String(x?.label || ''),
+      gara_reason: locked ? '' : String(x?.reason || ''),
+      gara_name: locked ? '' : String(x?.gara_name || ''),
+      address: locked ? '' : String(x?.address || ''),
+      locked,
+      scanned: true,
+    };
+  }
+
   const api = {
     HIDDEN_WARN_MS,
     isWorkday,
@@ -331,6 +401,10 @@
     isHiddenIncomplete,
     hiddenWarningText,
     shouldSaveSeen,
+    pruneClassified,
+    classifiedKeys,
+    pickReclassify,
+    reclassifyPayload,
   };
   root.BBOrganicSchedule = api;
   if (typeof module !== 'undefined') module.exports = api;

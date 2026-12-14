@@ -91,9 +91,13 @@ function doneText(s) {
   if (profErr) errParts.push(`${profErr} trang cá nhân`);
   if (missErr) errParts.push(`${missErr} missingPhones`);
   if (postErr) errParts.push(`${postErr} bài`);
+  const reclassParts = [];
+  if (s.reclassified > 0) reclassParts.push(`Đã phân loại lại ${s.reclassified} người`);
+  if (s.reclassifyNoKey > 0) reclassParts.push(`${s.reclassifyNoKey} dòng cũ không có mã người, bỏ qua`);
   return `Xong ${s.ok || 0}/${s.posts || 0} bài${s.skipped ? `, ${s.skipped} bài bỏ qua` : ""}${s.failed ? `, ${s.failed} bài lỗi` : ""}${s.stopped ? ` (đã dừng${s.stoppedReason ? ": " + s.stoppedReason : " giữa chừng"})` : ""}. ` +
     `${s.people || 0} người bình luận; gửi ${s.requested || 0} người mới vào Organic, ${s.existing || 0} đã có, ${s.manual || 0} cần đối chiếu tay.` +
     (s.profiles ? ` Đã xem ${s.profiles} trang cá nhân: ${s.gara || 0} là gara, ${s.locked || 0} khóa trang.` : "") +
+    (reclassParts.length ? ` ${reclassParts.join("; ")}.` : "") +
     (errParts.length ? ` Lỗi: ${errParts.join(", ")}.` : "");
 }
 
