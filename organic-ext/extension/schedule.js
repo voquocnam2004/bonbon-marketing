@@ -286,7 +286,7 @@
     return [...seen];
   }
 
-  const HIDDEN_WARN_MS = 5000;
+  const HIDDEN_WARN_MS = 60000;
 
   function isHiddenIncomplete(result, warnMs = HIDDEN_WARN_MS) {
     const ms = Number(result && typeof result === 'object' ? result.hiddenMs : result);

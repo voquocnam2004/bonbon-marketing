@@ -4,7 +4,7 @@
 (function (g) {
   'use strict';
   const C = g.BBOrganicCore;
-  const HIDDEN_WARN_MS = 5000;
+  const HIDDEN_WARN_MS = 60000;
   const HIDDEN_STOP_MS = 60000;
   const HIDDEN_REASON_NOTE = 'cửa sổ từng bị ẩn, dữ liệu có thể thiếu';
 
@@ -34,6 +34,7 @@
 
   function appendHiddenReason(reason, hiddenMs, warnMs = HIDDEN_WARN_MS) {
     const base = String(reason || '').trim();
+    if (base.startsWith('Không còn bình luận mới')) return base;
     if (!(Number(hiddenMs) > warnMs)) return base;
     if (!base) return HIDDEN_REASON_NOTE;
     if (base.includes(HIDDEN_REASON_NOTE)) return base;

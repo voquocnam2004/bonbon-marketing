@@ -1,8 +1,12 @@
 'use strict';
 importScripts('core.js', 'schedule.js');
 
+const C = globalThis.BBOrganicCore;
 const S = globalThis.BBOrganicSchedule;
 const actions = new Set(['listPosts', 'preview', 'import', 'jobStatus', 'missingPhones', 'knownAuthors', 'needClassify', 'classify']);
+const READ_ONLY_BRIDGE_ACTIONS = new Set(['listPosts', 'preview', 'jobStatus', 'missingPhones', 'knownAuthors', 'needClassify']);
+const BRIDGE_RETRY_DELAYS = [4000, 8000, 16000];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 const ready = chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' });
 const APP_ORIGINS = ['https://bonbon-marketing-651e0.web.app', 'https://bonbon-marketing-651e0.firebaseapp.com'];
 const FB_HOSTS = ['www.facebook.com', 'facebook.com', 'm.facebook.com', 'web.facebook.com'];
@@ -50,25 +54,36 @@ async function bridge(action, input = {}) {
   for (const key of ['postId', 'postUrl', 'ownerUrl', 'people', 'requestId', 'jobIds', 'skipAnywhere', 'limit']) {
     if (Object.hasOwn(input, key)) payload[key] = input[key];
   }
-  const response = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    credentials: 'omit',
-    body: JSON.stringify({ ...payload, action, authToken: token }),
-    signal: AbortSignal.timeout(90000),
-  });
-  let result;
-  try {
-    result = await response.json();
-  } catch (_err) {
-    throw Error('Sheet chưa trả JSON. Kiểm tra URL /exec và quyền triển khai.');
+  const canRetry = READ_ONLY_BRIDGE_ACTIONS.has(action) ||
+    (action === 'import' && typeof payload.requestId === 'string' && payload.requestId.length > 0);
+  const body = JSON.stringify({ ...payload, action, authToken: token });
+  for (let attempt = 0; ; attempt++) {
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'omit',
+      body,
+      signal: AbortSignal.timeout(90000),
+    });
+    let result;
+    try {
+      result = await response.json();
+    } catch (_err) {
+      throw Error('Sheet chưa trả JSON. Kiểm tra URL /exec và quyền triển khai.');
+    }
+    if (result.ok) return result;
+    const errMsg = String(result.error || 'Sheet từ chối yêu cầu.').slice(0, 350);
+    const isBusy = errMsg.includes('đang bận') || errMsg.includes('Kết nối đang bận');
+    if (canRetry && isBusy && attempt < BRIDGE_RETRY_DELAYS.length) {
+      await sleep(BRIDGE_RETRY_DELAYS[attempt]);
+      continue;
+    }
+    throw Error(errMsg);
   }
-  if (!result.ok) throw Error(String(result.error || 'Sheet từ chối yêu cầu.').slice(0, 350));
-  return result;
 }
 
 // ---------- Trạng thái tiện ích & lịch tự động (chrome.alarms)
-const run = { active: false, stop: false, stopReason: '', windowId: null };
+const run = { active: false, stop: false, stopReason: '', windowId: null, tabId: null };
 
 async function scheduleNextAuto(from = new Date()) {
   const slot = S.nextSlot(from);
@@ -284,7 +299,6 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 });
 
 // ---------- Thu thập tự động & quét trang cá nhân
-const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 chrome.windows.onRemoved.addListener(wid => {
   if (run.active && run.windowId === wid) {
@@ -818,16 +832,13 @@ async function executeRun({ mode = 'recent', days = 30, resume = false, trigger 
         chrome.storage.session.set({ bbSessionAlive: true }),
       ]);
       tabId = win.tabs[0].id;
+      run.tabId = tabId;
       return tabId;
     };
 
     let carryover = postsToRun.length ? 0 : (mode === 'full' ? Infinity : PROFILE_MAX_PER_RUN);
     let runScanned = null;
     const scannedThisRun = new Set();
-
-    if (postsToRun.length) {
-      await ensureTab();
-    }
 
     for (let i = 0; i < postsToRun.length; i++) {
       if (run.stop) {
@@ -862,11 +873,38 @@ async function executeRun({ mode = 'recent', days = 30, resume = false, trigger 
       let row = { id: post.id, label: post.label, url: post.url };
       let stoppedMidPost = false;
 
+      if (!C.postIdentity(post.url)) {
+        row.ok = true;
+        row.skipped = 'Link trong ORGANIC_POST là link nhóm/trang, không phải bài; sửa cột C dòng ' + (post.row ?? '?');
+        row.requested = 0;
+        summary.ok++;
+        summary.skipped++;
+        if (quotas[i] !== Infinity) carryover = postBudget.left;
+        rows.push(row);
+        broadcast({ type: 'post', row });
+        if (mode === 'full' && fullState) {
+          if (!fullState.done.includes(post.id)) fullState.done.push(post.id);
+          fullState.rows = rows;
+          fullState.summary = summary;
+          await chrome.storage.local.set({ bbFull: fullState });
+          await pushState();
+        }
+        continue;
+      }
+
       try {
-        const res = await collectPost(tabId, post);
+        await ensureTab();
+        let res = await collectPost(tabId, post);
+        if (!res.ok && String(res.error || '').includes('Chưa xác định được vùng bình luận') && !run.stop) {
+          const reloaded = waitLoaded(tabId);
+          await chrome.tabs.reload(tabId);
+          await reloaded;
+          res = await collectPost(tabId, post);
+        }
         if (!res.ok) throw Error(res.error);
         const hiddenMs = Number(res.hiddenMs) || 0;
         const hiddenWarn = S.hiddenWarningText(hiddenMs);
+        const finishedAll = String(res.reason || '').startsWith('Không còn bình luận mới');
         row = {
           ...row,
           observed: res.observed,
@@ -876,18 +914,9 @@ async function executeRun({ mode = 'recent', days = 30, resume = false, trigger 
           hiddenMs,
           ownerSource: res.ownerSource,
         };
-        if (hiddenWarn) {
-          S.pushError(summary.errors, 'posts', {
-            row: post.row,
-            id: post.id,
-            label: post.label,
-            post: post.label,
-            name: '—',
-            profile_url: post.url,
-            error: hiddenWarn,
-          });
-          if (!Array.isArray(row.errors)) row.errors = [];
-          row.errors.push(hiddenWarn);
+        if (hiddenWarn && !finishedAll) {
+          if (!Array.isArray(row.notes)) row.notes = [];
+          row.notes.push(hiddenWarn);
         }
 
         const commentKeys = res.people
@@ -1119,14 +1148,12 @@ async function executeRun({ mode = 'recent', days = 30, resume = false, trigger 
       clearInterval(keepAliveTimer);
       keepAliveTimer = null;
     }
-    if (run.windowId !== null) {
-      const wid = run.windowId;
-      run.windowId = null;
-      chrome.windows.remove(wid).catch(e => {
-        // Cửa sổ thu thập có thể đã bị người dùng đóng trước.
-        console.warn('[bb] close collector window:', e);
-      });
-    }
+    // Quét xong (hoặc dừng/lỗi): đóng tab thu thập, rồi đóng cửa sổ của nó.
+    const tid = run.tabId ?? null, wid = run.windowId;
+    run.tabId = null;
+    run.windowId = null;
+    if (tid !== null) await chrome.tabs.remove(tid).catch(e => console.warn('[bb] close collector tab:', e));
+    if (wid !== null) await chrome.windows.remove(wid).catch(() => { /* cửa sổ đã tự đóng khi hết tab */ });
     await chrome.storage.local.remove('bbRunning').catch(e => {
       console.warn('[bb] remove bbRunning:', e);
     });

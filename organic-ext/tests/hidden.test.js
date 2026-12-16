@@ -97,50 +97,55 @@ t('accumulateHidden: timestamp = 0 và đồng hồ lùi không sinh số âm', 
   assert.strictEqual(st.hiddenMs, 2500);
 });
 
-t('appendHiddenReason: chỉ nối khi hiddenMs > 5000 và không ghi đè reason cũ', () => {
-  const base = 'Không còn bình luận mới để tải.';
-  assert.strictEqual(A.appendHiddenReason(base, 0), base);
-  assert.strictEqual(A.appendHiddenReason(base, 5000), base);
+t('appendHiddenReason: chỉ nối khi hiddenMs > 60000, không nối khi đã tải hết bình luận', () => {
+  const done = 'Không còn bình luận mới để tải.';
+  assert.strictEqual(A.appendHiddenReason(done, 0), done);
+  assert.strictEqual(A.appendHiddenReason(done, 65000), done);
 
-  const warned = A.appendHiddenReason(base, 5001);
+  const base = 'Hết thời gian thu thập.';
+  assert.strictEqual(A.appendHiddenReason(base, 0), base);
+  assert.strictEqual(A.appendHiddenReason(base, 60000), base);
+
+  const warned = A.appendHiddenReason(base, 60001);
   assert(warned.includes(base), 'giữ nguyên reason hiện có');
   assert(warned.includes('cửa sổ từng bị ẩn, dữ liệu có thể thiếu'), 'nối thêm cảnh báo');
-  assert.strictEqual(A.appendHiddenReason(warned, 9000), warned, 'không nối lặp');
-  assert.strictEqual(A.appendHiddenReason('', 6000), 'cửa sổ từng bị ẩn, dữ liệu có thể thiếu');
+  assert.strictEqual(A.appendHiddenReason(warned, 90000), warned, 'không nối lặp');
+  assert.strictEqual(A.appendHiddenReason('', 61000), 'cửa sổ từng bị ẩn, dữ liệu có thể thiếu');
 });
 
 t('schedule: isHiddenIncomplete, shouldSaveSeen, hiddenWarningText', () => {
   assert.strictEqual(S.isHiddenIncomplete({ hiddenMs: 0 }), false);
-  assert.strictEqual(S.isHiddenIncomplete({ hiddenMs: 5000 }), false);
+  assert.strictEqual(S.isHiddenIncomplete({ hiddenMs: 60000 }), false);
   assert.strictEqual(S.isHiddenIncomplete({}), false);
-  assert.strictEqual(S.isHiddenIncomplete({ hiddenMs: 5001 }), true);
+  assert.strictEqual(S.isHiddenIncomplete({ hiddenMs: 60001 }), true);
 
   assert.strictEqual(S.shouldSaveSeen({ hiddenMs: 0 }), true);
-  assert.strictEqual(S.shouldSaveSeen({ hiddenMs: 5000 }), true);
+  assert.strictEqual(S.shouldSaveSeen({ hiddenMs: 60000 }), true);
   assert.strictEqual(S.shouldSaveSeen({}), true);
-  assert.strictEqual(S.shouldSaveSeen({ hiddenMs: 5001 }), false);
-  assert.strictEqual(S.shouldSaveSeen({ hiddenMs: 12400 }), false);
+  assert.strictEqual(S.shouldSaveSeen({ hiddenMs: 60001 }), false);
+  assert.strictEqual(S.shouldSaveSeen({ hiddenMs: 72400 }), false);
 
   assert.strictEqual(S.hiddenWarningText(0), '');
-  assert.strictEqual(S.hiddenWarningText(5000), '');
+  assert.strictEqual(S.hiddenWarningText(60000), '');
   assert.strictEqual(S.hiddenWarningText(undefined), '');
-  assert.strictEqual(S.hiddenWarningText(5001), 'cửa sổ từng bị ẩn 5 giây; dữ liệu có thể thiếu');
-  assert.strictEqual(S.hiddenWarningText(12400), 'cửa sổ từng bị ẩn 12 giây; dữ liệu có thể thiếu');
+  assert.strictEqual(S.hiddenWarningText(60001), 'cửa sổ từng bị ẩn 60 giây; dữ liệu có thể thiếu');
+  assert.strictEqual(S.hiddenWarningText(72400), 'cửa sổ từng bị ẩn 72 giây; dữ liệu có thể thiếu');
   assert.strictEqual(S.hiddenWarningText(60600), 'cửa sổ từng bị ẩn 61 giây; dữ liệu có thể thiếu');
 });
 
-t('mô phỏng luồng bbSeen + errors: bài ẩn >5s không ghi bbSeen, lượt sau quét lại và có mục lỗi', () => {
+t('mô phỏng luồng bbSeen + notes: bài ẩn >60s chưa tải hết ghi vào row.notes, không đẩy lỗi; đã tải hết không ghi', () => {
   const seenMap = {};
   const errors = { posts: [], profiles: [], missingPhones: [], counts: { posts: 0, profiles: 0, missingPhones: 0 } };
   const postA = { row: 2, id: 'pA', label: 'Bài A', url: 'https://www.facebook.com/x/posts/pA' };
   const postB = { row: 3, id: 'pB', label: 'Bài B', url: 'https://www.facebook.com/x/posts/pB' };
+  const postC = { row: 4, id: 'pC', label: 'Bài C', url: 'https://www.facebook.com/x/posts/pC' };
 
   const applyPost = (post, res, finishedKeys) => {
     const row = { id: post.id, label: post.label, url: post.url, reason: res.reason, hiddenMs: res.hiddenMs };
     const warn = S.hiddenWarningText(res.hiddenMs);
-    if (warn) {
-      S.pushError(errors, 'posts', { row: post.row, id: post.id, label: post.label, post: post.label, name: '—', profile_url: post.url, error: warn });
-      row.errors = [warn];
+    const finishedAll = String(res.reason || '').startsWith('Không còn bình luận mới');
+    if (warn && !finishedAll) {
+      row.notes = [warn];
     }
     if (S.shouldSaveSeen(res)) {
       seenMap[post.id] = S.mergeSeen(seenMap[post.id] || null, finishedKeys, res.observed, 100);
@@ -148,19 +153,21 @@ t('mô phỏng luồng bbSeen + errors: bài ẩn >5s không ghi bbSeen, lượt
     return row;
   };
 
-  const rowA = applyPost(postA, { observed: 3, hiddenMs: 8200, reason: 'Không còn bình luận mới để tải. · cửa sổ từng bị ẩn, dữ liệu có thể thiếu' }, ['fbid:1']);
-  const rowB = applyPost(postB, { observed: 2, hiddenMs: 2000, reason: 'Không còn bình luận mới để tải.' }, ['fbid:2']);
+  const rowA = applyPost(postA, { observed: 3, hiddenMs: 68200, reason: 'Hết thời gian thu thập. · cửa sổ từng bị ẩn, dữ liệu có thể thiếu' }, ['fbid:1']);
+  const rowB = applyPost(postB, { observed: 2, hiddenMs: 12000, reason: 'Không còn bình luận mới để tải.' }, ['fbid:2']);
+  const rowC = applyPost(postC, { observed: 4, hiddenMs: 65000, reason: 'Không còn bình luận mới để tải.' }, ['fbid:3']);
 
-  assert.strictEqual(Object.hasOwn(seenMap, 'pA'), false, 'bài ẩn >5s không được ghi bbSeen');
+  assert.strictEqual(Object.hasOwn(seenMap, 'pA'), false, 'bài ẩn >60s không được ghi bbSeen');
   assert.strictEqual(Object.hasOwn(seenMap, 'pB'), true, 'bài thường được ghi bbSeen');
   assert.strictEqual(S.diffPost(seenMap.pA || null, ['fbid:1'], 3).unchanged, false, 'lượt sau bài A sẽ quét lại');
   assert.strictEqual(S.diffPost(seenMap.pB || null, ['fbid:2'], 2).unchanged, true, 'lượt sau bài B không đổi sẽ bỏ qua');
-  assert.strictEqual(errors.posts.length, 1);
-  assert.strictEqual(errors.counts.posts, 1);
-  assert.strictEqual(errors.posts[0].id, 'pA');
-  assert.strictEqual(errors.posts[0].error, 'cửa sổ từng bị ẩn 8 giây; dữ liệu có thể thiếu');
-  assert.deepStrictEqual(rowA.errors, ['cửa sổ từng bị ẩn 8 giây; dữ liệu có thể thiếu']);
-  assert.strictEqual(rowB.errors, undefined);
+  assert.strictEqual(errors.posts.length, 0);
+  assert.strictEqual(errors.counts.posts, 0);
+  assert.deepStrictEqual(rowA.notes, ['cửa sổ từng bị ẩn 68 giây; dữ liệu có thể thiếu']);
+  assert.strictEqual(rowA.errors, undefined);
+  assert.strictEqual(rowB.notes, undefined);
+  assert.strictEqual(rowC.notes, undefined);
+  assert.strictEqual(rowC.errors, undefined);
 });
 
 t('hợp đồng mã nguồn auto.js & background.js', () => {

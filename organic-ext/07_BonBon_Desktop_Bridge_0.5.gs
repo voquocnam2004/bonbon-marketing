@@ -62,7 +62,7 @@ function doPost(e){
     if(!secret||secret.length<32||!bbDesktopSecretEqual_(String(body.authToken||''),secret))throw Error('Kết nối chưa được xác thực.');
     bb8Owner();if(PropertiesService.getScriptProperties().getProperty('BBORG_DESKTOP_READY')!=='8.6')throw Error('Chạy bonbonDesktopCheck với runtime 8.6 và bật API Sheets trước.');
     const ss=SpreadsheetApp.openById(BB8.sourceId);
-    const lock=LockService.getScriptLock();if(!lock.tryLock(1500))throw Error('Kết nối đang bận; thử lại sau.');try{reply=bbDesktopWeb_(ss,body);}finally{lock.releaseLock();}
+    const lock=LockService.getScriptLock();if(!lock.tryLock(8000))throw Error('Kết nối đang bận; thử lại sau.');try{reply=bbDesktopWeb_(ss,body);}finally{lock.releaseLock();}
   }catch(err){reply={ok:false,error:String(err.message||err).slice(0,350)};}
   return ContentService.createTextOutput(JSON.stringify(reply)).setMimeType(ContentService.MimeType.JSON);
 }
@@ -680,6 +680,8 @@ function bbBoSungBuild_(records,fx,seedingKeys){
         cells[c]=cp.cells[c];kinds.add('b');
       }
     }
+    // (d) đã quét trang cá nhân, không SĐT, không gara/địa chỉ, Phản hồi trống → "Có - Không có Data"
+    if(!cells[4]&&blank(4)&&o&&(o.profileScanned===true||o.locked===true)&&!own.length&&!bb7Text(r.v[5])&&[7,8,9,10].every(c=>!bb7Text(r.v[c-1]))){cells[4]='Có - Không có Data';kinds.add('d');}
     if(o&&o.authorKey&&blank(25)&&!cells[25]){const cp=bbScanCopy_(r,idx.get(o.authorKey)||[]);if(cp&&cp.cells[25]){cells[25]=cp.cells[25];kinds.add('b');}}
     if(r.y&&!f[24]&&bbLabelJunk_(r.y)){cells[25]='';kinds.add('c');}
     const cols=Object.keys(cells).map(Number).sort((a,b)=>a-b);if(!cols.length)continue;

@@ -132,12 +132,17 @@ function formatLastAuto(la) {
 }
 
 function rowNote(r) {
-  if (r.skipped) return typeof r.skipped === "string" ? r.skipped : "Không có bình luận mới";
-  if (!r.ok) return "";
   const parts = [];
-  if (r.reason) parts.push(r.reason);
-  if (r.manual) parts.push(`${r.manual} cần đối chiếu`);
-  if (r.seedingSkipped) parts.push(`bỏ ${r.seedingSkipped} seeding`);
+  if (r.skipped) {
+    parts.push(typeof r.skipped === "string" ? r.skipped : "Không có bình luận mới");
+  } else if (r.ok) {
+    if (r.reason) parts.push(r.reason);
+    if (r.manual) parts.push(`${r.manual} cần đối chiếu`);
+    if (r.seedingSkipped) parts.push(`bỏ ${r.seedingSkipped} seeding`);
+  }
+  if (Array.isArray(r.notes) && r.notes.length) {
+    parts.push(...r.notes.map(x => typeof x === "string" ? x : (x?.note || x?.message || JSON.stringify(x))).filter(Boolean));
+  }
   return parts.join(" · ");
 }
 
@@ -221,7 +226,11 @@ function render() {
        const postLink = r.url && /^https?:\/\//i.test(r.url)
          ? `<a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.label || r.id || "—")}</a>`
          : esc(r.label || r.id || "—");
-       return `<tr class="${r.ok === false ? "err" : ""}"><td>${postLink}</td><td>${esc(r.people ?? "—")}</td><td>${esc(r.phones ?? "—")}</td><td>${esc(r.requested ?? (r.ok && !r.skipped ? 0 : "—"))}</td><td>${esc(r.gara ?? "—")}</td><td>${esc(rowNote(r))}</td><td>${esc(rowErrors(r))}</td></tr>`;
+       const noteText = rowNote(r);
+       const errText = r.skipped ? "" : rowErrors(r);
+       const isErr = !r.skipped && (r.ok === false || !!errText);
+       const noteCell = r.skipped ? `<td class="review-muted">${esc(noteText)}</td>` : `<td>${esc(noteText)}</td>`;
+       return `<tr class="${isErr ? "err" : ""}"><td>${postLink}</td><td>${esc(r.people ?? "—")}</td><td>${esc(r.phones ?? "—")}</td><td>${esc(r.requested ?? (r.ok && !r.skipped ? 0 : "—"))}</td><td>${esc(r.gara ?? "—")}</td>${noteCell}<td>${esc(errText)}</td></tr>`;
      }).join("")}
     </tbody></table>` : ""}
    </article>

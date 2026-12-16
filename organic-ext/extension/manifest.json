@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "BonBon Organic — Bình luận thành khách",
-  "version": "0.8.0",
+  "version": "0.8.2",
   "description": "Thu thập người bình luận, SĐT và thông tin gara trên trang cá nhân (chỉ lấy từ Giới thiệu/tên Trang, lọc rác); hỗ trợ quét toàn bộ có lưu tiến độ và chạy tự động theo lịch 9:00/12:00/15:00 thứ 2–6 từ tab Mini tools của app Bonbon Marketing.",
   "permissions": [
     "activeTab",

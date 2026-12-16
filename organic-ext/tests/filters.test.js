@@ -193,8 +193,8 @@ t('bridge: phiên bản 0.5', () => {
   assert(/version:'0\.[56]'/.test(src)); assert(/desktop-0\.5/.test(src)); assert(!/version:'0\.4'/.test(src));
   for (const f of ['bonbonDonRacXemTruoc', 'bonbonDonRac', 'bonbonAnDanhXemTruoc', 'bonbonAnDanhXoa', 'bonbonTenRacXemTruoc', 'bonbonOrganicKiemTra']) assert(typeof ctx[f] === 'function', f);
 });
-t('manifest 0.8.0, tools.js MIN_EXT, MIN_BRIDGE_VERSION', () => {
-  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(__dirname, '../extension/manifest.json'), 'utf8')).version, '0.8.0');
+t('manifest 0.8.1, tools.js MIN_EXT, MIN_BRIDGE_VERSION', () => {
+  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(__dirname, '../extension/manifest.json'), 'utf8')).version, '0.8.2');
   assert(/MIN_EXT = "0\.8(\.0)?"/.test(fs.readFileSync([path.join(__dirname, '../../tools.js'), path.join(__dirname, '../../app/tools.js')].find(fs.existsSync), 'utf8')));
   assert(/MIN_BRIDGE_VERSION = '0\.5'/.test(fs.readFileSync(path.join(__dirname, '../extension/background.js'), 'utf8')));
 });
