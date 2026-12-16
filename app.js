@@ -4,6 +4,7 @@ import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRe
 import { getFirestore, collection, doc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy, limit, arrayUnion, arrayRemove, runTransaction, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { firebaseConfig, vapidKey, pushUrl } from "./firebase-config.js";
 import { fbHtml, fbWire, fbText } from "./fb-templates.js";
+import { startNow, stopNow, renderNow } from "./now.js";
 
 const fb = initializeApp(firebaseConfig), auth = getAuth(fb), db = getFirestore(fb);
 const P = {
@@ -29,7 +30,7 @@ function safeUrl(value) {
 const brandName = b => b === "bb" ? "Bonbon Mobility" : "VETC Rửa Xe";
 const garaStatus = t => t.kvForm?.status === "queued" ? "Đang xuất KV…" : t.kvForm?.status === "done" ? "Đã xuất" : "";
 const reviewTasks = () => T.filter(t => t.st === "review");
-let view = "board", reviewId = null, questions = [], questionsError = false;
+let view = "now", reviewId = null, questions = [], questionsError = false;
 let showAnswered = false, questionsLoaded = false, rooms = {}, village, villageLoading;
 const answerDrafts = new Map();
 const pendingAnswers = new Set();
@@ -640,6 +641,7 @@ function selectView(next) {
     if (selected) button.setAttribute("aria-current", "page");
     else button.removeAttribute("aria-current");
   }
+  if (next === "now") renderNow($("#view-now"));
   if (next === "review") renderReview();
   if (next === "office") openOffice();
   if (next === "tools") import("./tools.js").then(m => m.renderTools($("#view-tools"))).catch(() => { $("#view-tools").textContent = "Không tải được Mini tools. Tải lại trang để thử lại."; });
@@ -813,6 +815,7 @@ $("#toggle-answered").onclick = () => { showAnswered = !showAnswered; renderQues
 
 onAuthStateChanged(auth, u => {
   unsub.forEach(f => f()); unsub = [];
+  stopNow();
   me = u ? byEmail(u.email) : null;
   if (u && !me) { $("#lerr").textContent = `Tài khoản ${u.email} chưa được duyệt vào app.`; signOut(auth); }
   $("#boot")?.remove();
@@ -823,12 +826,13 @@ onAuthStateChanged(auth, u => {
   answerDrafts.clear(); pendingAnswers.clear();
   $("#panel").classList.remove("on");
   closeDlg();
-  selectView("board");
+  selectView("now");
   updateTaskViews();
   renderQuestions();
   if (!me) return;
   render();
   $("#who").innerHTML = `${av(me)} ${P[me].n}${P[me].admin ? " · duyệt" : ""}`;
+  startNow({ db, root: $("#view-now"), badge: $("#now-count"), toast });
   unsub.push(onSnapshot(collection(db, "tasks"), s => { T = s.docs.map(d => ({ cm: [], h: [], ...d.data(), id: d.id })); render(); updateTaskViews(); if (openId) openTask(openId, true); }));
   unsub.push(onSnapshot(query(collection(db, "notifications"), orderBy("at", "desc"), limit(60)), s => {
     const fresh = s.docChanges().filter(c => c.type === "added").map(c => c.doc.data());
