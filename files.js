@@ -87,7 +87,7 @@ function attach(host, taskId) {
     }
     msg.textContent = " Đã tải lên.";
     const t = ctx.getTasks().find(x => x.id === taskId);
-    if (t) ctx.notify(`Có ảnh mới ở "${t.t}"`, t, ["nam", "ta", "pa"]);
+    if (t) ctx.notify(`Có ảnh mới ở "${t.t}"`, t, ["nam"]);
     fill(box, taskId);
   };
   fill(box, taskId);
@@ -97,7 +97,5 @@ export function initFiles(c) {
   ctx = c;
   new MutationObserver(() => {
     attach(document.getElementById("dlg")?.querySelector("h2") && document.getElementById("ov")?.classList.contains("on") && !document.getElementById("f_t") ? document.getElementById("dlg") : null, ctx.getOpenId());
-    const rd = document.getElementById("review-detail");
-    attach(rd, rd?.dataset.task);
   }).observe(document.body, { childList: true, subtree: true });
 }

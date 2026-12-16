@@ -56,19 +56,19 @@ textarea{min-height:60px}.acts{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0
 #login h1{color:var(--dgreen);margin:0}.hide{display:none!important}
 </style><link rel="stylesheet" href="views.css"></head><body>
 <div id="boot" style="display:flex;align-items:center;justify-content:center;min-height:80vh;color:#1E7443;font-weight:600">Bonbon Marketing · đang tải…</div>
-<div id="login" class="hide"><h1>Bonbon Marketing</h1><p>Đăng nhập bằng tài khoản Google đã được duyệt.</p>
+<div id="login" class="hide"><h1>Bonbon Marketing</h1><p>App cá nhân. Đăng nhập bằng tài khoản Google của chủ app.</p>
 <button class="btn pri" id="bLogin">Đăng nhập với Google</button><div id="lerr" style="color:#c0392b"></div></div>
+<div id="denied" class="hide" style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:80vh;gap:14px;text-align:center"><h1 style="color:var(--dgreen);margin:0">Bonbon Marketing</h1><p>App cá nhân — không có quyền truy cập</p><button class="btn" id="bOut2">Đăng xuất</button></div>
 <div id="app" class="hide">
 <header>
  <div class="logo">Bonbon Marketing</div>
  <nav class="app-tabs" aria-label="Trang làm việc">
   <button class="btn" data-view="now" aria-controls="view-now" aria-current="page">Đang làm <span class="now-badge" id="now-count" hidden>0</span></button>
-  <button class="btn" data-view="office" aria-controls="view-office">Văn phòng</button>
-  <button class="btn" data-view="review" aria-controls="view-review">Duyệt (<span id="review-count">0</span>)</button>
   <button class="btn" data-view="board" aria-controls="view-board">Bảng task</button>
   <button class="btn" data-view="calendar" aria-controls="view-calendar">Lịch</button>
+  <button class="btn" data-view="office" aria-controls="view-office">Văn phòng</button>
   <button class="btn" data-view="tools" aria-controls="view-tools">Mini tools</button>
-  <button class="btn" data-view="intro" aria-controls="view-intro">Giới thiệu</button>
+  <button class="btn" data-view="intro" aria-controls="view-intro">Cập nhật</button>
  </nav>
  <div class="sp"></div>
  <div class="role" id="who"></div>
@@ -81,7 +81,6 @@ textarea{min-height:60px}.acts{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0
 <nav aria-label="Thương hiệu">
  <div class="tab bb on" data-b="bb">Bonbon Mobility</div>
  <div class="tab vetc" data-b="vetc">VETC Rửa Xe</div>
- <label class="chk"><input type="checkbox" id="mine" style="width:auto"> Việc của tôi</label>
  <div class="sp"></div>
 </nav>
 <div class="task-filters" role="group" aria-label="Tìm kiếm và lọc task">
@@ -90,7 +89,6 @@ textarea{min-height:60px}.acts{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0
  <div id="filter-options">
   <select id="filter-type" aria-label="Loại việc"><option value="">Mọi loại việc</option></select>
   <select id="filter-priority" aria-label="Ưu tiên"><option value="">Mọi ưu tiên</option><option>Cao</option><option>Trung bình</option><option>Thấp</option></select>
-  <select id="filter-assignee" aria-label="Người làm"><option value="">Mọi người làm</option></select>
   <select id="filter-due" aria-label="Khoảng hạn chót"><option value="">Mọi hạn chót</option><option value="late">Trễ hạn</option><option value="today">Hôm nay</option><option value="next">7 ngày tới</option><option value="month">Tháng này</option></select>
  </div>
  <button class="btn sm" id="filter-clear" hidden>Xoá lọc</button>
@@ -98,10 +96,21 @@ textarea{min-height:60px}.acts{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0
 </div>
 </div>
 <section id="view-now" aria-label="Đang làm"></section>
-<section id="view-intro" aria-label="Giới thiệu" hidden></section>
+<section id="view-intro" aria-label="Cập nhật" hidden></section>
 <section id="view-tools" aria-label="Mini tools" hidden></section>
 <section id="view-board" aria-label="Bảng task" hidden>
 <div class="board" id="board"></div>
+<div class="review">
+ <section class="review-questions" aria-labelledby="questions-title">
+  <div class="questions-heading">
+   <h2 id="questions-title">Câu hỏi chờ trả lời</h2>
+   <button id="toggle-answered" class="btn sm" aria-expanded="false" aria-controls="answered-list">Xem đã trả lời</button>
+  </div>
+  <p id="questions-status" role="status"></p>
+  <div id="questions-list"></div>
+  <div id="answered-list" hidden></div>
+ </section>
+</div>
 </section>
 <section id="view-calendar" aria-label="Lịch tuần" hidden>
  <div class="week-nav">
@@ -130,21 +139,6 @@ textarea{min-height:60px}.acts{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0
   <div class="leg" id="leg"></div>
   <div class="foot">Kéo để di chuyển · Kéo chuột phải hoặc cuộn để xoay · Chụm hai ngón để thu phóng</div>
  </div>
-</section>
-<section class="review" id="view-review" aria-label="Duyệt" hidden>
- <div class="review-grid">
-  <div><h2>Task chờ duyệt</h2><div id="review-list"></div></div>
-  <article id="review-detail" class="review-detail" aria-label="Chi tiết task"></article>
- </div>
- <section class="review-questions" aria-labelledby="questions-title">
-  <div class="questions-heading">
-   <h2 id="questions-title">Câu hỏi chờ trả lời</h2>
-   <button id="toggle-answered" class="btn sm" aria-expanded="false" aria-controls="answered-list">Xem đã trả lời</button>
-  </div>
-  <p id="questions-status" role="status"></p>
-  <div id="questions-list"></div>
-  <div id="answered-list" hidden></div>
- </section>
 </section>
 </main>
 </div>

@@ -8,12 +8,11 @@ import { startNow, stopNow, renderNow } from "./now.js";
 
 const fb = initializeApp(firebaseConfig), auth = getAuth(fb), db = getFirestore(fb);
 const P = {
-  nam: { n: "Quốc Nam", e: "voquocnam2004@gmail.com", c: "#c0392b", admin: 1, ai: 1 },
-  ta: { n: "Thảo Anh", e: "thaoanhtruong2001@gmail.com", c: "#2f5d8a", admin: 1 },
-  pa: { n: "Phương Anh", e: "phuonganh121904@gmail.com", c: "#8e5ea2", admin: 1 }
+  nam: { n: "Quốc Nam", e: "voquocnam2004@gmail.com", c: "#c0392b", admin: 1, ai: 1 }
 };
+const OWNER = "nam";
 const byEmail = e => Object.keys(P).find(k => P[k].e === e);
-const COLS = [["todo", "Cần làm", "#9b8b6e"], ["doing", "Đang làm", "#d9a521"], ["review", "Chờ duyệt", "#c0392b"], ["done", "Done", "#1E7443"]];
+const COLS = [["todo", "Cần làm", "#9b8b6e"], ["doing", "Đang làm", "#d9a521"], ["review", "Chờ duyệt", "#c0392b"], ["done", "Xong", "#1E7443"]];
 const TYPES = ["KV", "Video", "Content", "Ads", "Báo cáo", "Khác"];
 let me = null, brand = "bb", T = [], N = [], openId = null, firstN = true;
 
@@ -30,7 +29,7 @@ function safeUrl(value) {
 const brandName = b => b === "bb" ? "Bonbon Mobility" : "VETC Rửa Xe";
 const garaStatus = t => t.kvForm?.status === "queued" ? "Đang xuất KV…" : t.kvForm?.status === "done" ? "Đã xuất" : "";
 const reviewTasks = () => T.filter(t => t.st === "review");
-let view = "now", reviewId = null, questions = [], questionsError = false;
+let view = "now", questions = [], questionsError = false;
 let showAnswered = false, questionsLoaded = false, rooms = {}, village, villageLoading;
 const answerDrafts = new Map();
 const pendingAnswers = new Set();
@@ -40,14 +39,12 @@ const dateLabel = new Intl.DateTimeFormat("vi-VN", { day: "2-digit", month: "2-d
 const weekdays = ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ nhật"];
 let weekOffset = 0;
 const fold = value => String(value ?? "").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d");
-const filters = Object.fromEntries(["search", "type", "priority", "assignee", "due"].map(key =>
+const filters = Object.fromEntries(["search", "type", "priority", "due"].map(key =>
   [key, $(key === "search" ? "#task-search" : "#filter-" + key)]));
 for (const type of TYPES) filters.type.add(new Option(type, type));
-for (const [id, person] of Object.entries(P)) filters.assignee.add(new Option(person.n, id));
 const filterKey = "bonbon-task-filters";
 try {
   const stored = JSON.parse(localStorage.getItem(filterKey)) || {};
-  $("#mine").checked = stored.mine === true;
   for (const [key, control] of Object.entries(filters)) {
     if (typeof stored[key] === "string") control.value = stored[key];
     if (control instanceof HTMLSelectElement && control.selectedIndex < 0) control.selectedIndex = 0;
@@ -59,14 +56,13 @@ function updateFilters() {
     const values = Object.fromEntries(
       Object.entries(filters).map(([key, control]) => [key, control.value])
     );
-    localStorage.setItem(filterKey, JSON.stringify({ ...values, mine: $("#mine").checked }));
+    localStorage.setItem(filterKey, JSON.stringify(values));
   } catch {}
   render();
 }
 for (const control of Object.values(filters)) control.addEventListener("input", updateFilters);
 $("#filter-clear").onclick = () => {
   for (const control of Object.values(filters)) control.value = "";
-  $("#mine").checked = false;
   filters.search.focus();
   updateFilters();
 };
@@ -84,14 +80,12 @@ document.querySelectorAll("[data-week]").forEach(button => {
 
 function filteredTasks(timestamp) {
   const search = fold(filters.search.value.trim());
-  const mine = $("#mine").checked;
   const today = vnDay(timestamp);
   const month = new Date(today * DAY).toISOString().slice(0, 7);
   return T.filter(t => {
-    if (t.b !== brand || (mine && t.a !== me)) return false;
+    if (t.b !== brand) return false;
     if (filters.type.value && t.ty !== filters.type.value) return false;
     if (filters.priority.value && t.pr !== filters.priority.value) return false;
-    if (filters.assignee.value && t.a !== filters.assignee.value) return false;
     if (search && ![t.t, t.desc, ...(t.cm || []).map(c => c.x)].some(value => fold(value).includes(search))) return false;
     if (!filters.due.value) return true;
     const due = Date.parse(t.due);
@@ -163,7 +157,7 @@ function render() {
   document.querySelectorAll(".tab").forEach(e => e.classList.toggle("on", e.dataset.b === brand));
   const timestamp = Date.now(), tasks = filteredTasks(timestamp);
   const bc = brand === "bb" ? "#32C864" : "#2f5d8a";
-  $("#filter-clear").hidden = !$("#mine").checked && !Object.values(filters).some(control => control.value);
+  $("#filter-clear").hidden = !Object.values(filters).some(control => control.value);
   const count = view === "calendar" ? renderCalendar(tasks, timestamp) : tasks.length;
   $("#filter-count").textContent = count + " task khớp" + (view === "calendar" ? " trong tuần" : "");
   if (view === "board") {
@@ -198,7 +192,7 @@ function renderCalendar(tasks, timestamp) {
       <div class="day-count">${items.length} task${items.length > 4 ? " · Dồn việc" : ""}</div>
       ${items.map(t => `<button class="btn week-task${t.st === "done" ? " done" : ""}" data-week-task="${esc(t.id)}">
         <span class="week-task-title"><span class="brand-dot ${t.b === "bb" ? "bb" : "vetc"}" title="${brandName(t.b)}"></span>${esc(t.t)}</span>
-        <span class="meta" title="${esc(nm(t.a))}">${av(t.a)}${t.st !== "done" && Date.parse(t.due) < timestamp ? dueTag(t) : ""}</span>
+        <span class="meta">${t.st !== "done" && Date.parse(t.due) < timestamp ? dueTag(t) : ""}</span>
       </button>`).join("")}</section>`;
   }).join("");
   return days.reduce((total, items) => total + items.length, 0);
@@ -208,7 +202,7 @@ function card(t, bc) {
   const kvStatus = garaStatus(t);
   const items = checklist(t), done = items.filter(item => item.done).length;
   const progress = items.length ? `<div class="check-progress"><span>☑ ${done}/${items.length}</span><progress aria-label="Tiến độ checklist" value="${done}" max="${items.length}"></progress></div>` : "";
-  return `<div class="card" draggable="true" data-id="${esc(t.id)}" style="--bc:${bc}"><div class="t">${esc(t.t)}</div><div class="meta">${av(t.a)}<span class="pill">${esc(t.ty)}</span>${t.pr === "Cao" ? '<span class="pill hi">Ưu tiên cao</span>' : ""}${dueTag(t)}${kvStatus ? `<span class="pill">${kvStatus}</span>` : ""}${t.ai ? `<span class="pill ai">${t.ai.engine === "codex" ? "Codex" : "Claude"}</span>` : ""}${t.rep ? '<span class="pill">↻ lặp lại</span>' : ""}${t.st === "done" ? `<span>✓ ${fmt(t.doneAt)}</span>` : ""}</div>${progress}${ai ? `<div class="meta" style="margin-top:5px">${esc(t.ai.step)}</div><div class="prog"><i style="width:${+t.ai.p || 0}%"></i></div>` : ""}</div>`;
+  return `<div class="card" draggable="true" data-id="${esc(t.id)}" style="--bc:${bc}"><div class="t">${esc(t.t)}</div><div class="meta"><span class="pill">${esc(t.ty)}</span>${t.pr === "Cao" ? '<span class="pill hi">Ưu tiên cao</span>' : ""}${dueTag(t)}${kvStatus ? `<span class="pill">${kvStatus}</span>` : ""}${t.ai ? `<span class="pill ai">${t.ai.engine === "codex" ? "Codex" : "Claude"}</span>` : ""}${t.rep ? '<span class="pill">↻ lặp lại</span>' : ""}${t.st === "done" ? `<span>✓ ${fmt(t.doneAt)}</span>` : ""}</div>${progress}${ai ? `<div class="meta" style="margin-top:5px">${esc(t.ai.step)}</div><div class="prog"><i style="width:${+t.ai.p || 0}%"></i></div>` : ""}</div>`;
 }
 function bind() {
   $("#week-days").querySelectorAll("[data-week-task]").forEach(button => {
@@ -303,74 +297,19 @@ function renderChecklist(t) {
   });
 }
 
-const mentionMembers = Object.entries(P);
-const mentionIds = new Map(mentionMembers.flatMap(([id, person]) => [[id, id], [person.n.toLowerCase(), id]]));
-const mentionPattern = new RegExp(`(^|[^\\p{L}\\p{M}\\p{N}_@])(@(?:${[...mentionIds.keys()].join("|")}))(?![\\p{L}\\p{M}\\p{N}_])`, "giu");
-const commentHtml = x => esc(x).replace(mentionPattern, "$1<strong>$2</strong>");
+const commentHtml = x => esc(x);
 
 function bindComment() {
-  const form = $("#comment-form"), input = $("#cmx"), suggestions = $("#mention-list");
-  let start = 0, end = 0, matches = [], selected = 0;
-  function closeSuggestions() {
-    matches = [];
-    suggestions.hidden = true;
-    input.setAttribute("aria-expanded", "false");
-    input.removeAttribute("aria-activedescendant");
-  }
-  function choose(index) {
-    input.setRangeText("@" + matches[index][1].n + " ", start, end, "end");
-    input.focus();
-    closeSuggestions();
-  }
-  function showSuggestions() {
-    end = input.selectionStart;
-    const token = input.value.slice(0, end).match(/(?:^|[^\p{L}\p{M}\p{N}_@])(@[\p{L}\p{M}]*(?: [\p{L}\p{M}]*)?)$/u)?.[1];
-    if (!token || input.selectionEnd !== end) return closeSuggestions();
-    start = end - token.length;
-    const term = fold(token.slice(1));
-    matches = mentionMembers.filter(([id, person]) => id.startsWith(term) || fold(person.n).startsWith(term));
-    if (!matches.length) return closeSuggestions();
-    selected = 0;
-    suggestions.innerHTML = matches.map(([id, person], index) =>
-      `<button id="mention-${id}" class="btn" type="button" role="option" aria-selected="${index === 0}" tabindex="-1">${person.n}</button>`).join("");
-    [...suggestions.children].forEach((button, index) => {
-      button.onpointerdown = event => event.preventDefault();
-      button.onclick = () => choose(index);
-    });
-    suggestions.hidden = false;
-    input.setAttribute("aria-expanded", "true");
-    input.setAttribute("aria-activedescendant", suggestions.children[0].id);
-  }
-  input.oninput = input.onclick = showSuggestions;
-  input.onblur = closeSuggestions;
-  input.onkeydown = event => {
-    if (!matches.length || event.isComposing) return;
-    if (event.key === "Enter") { event.preventDefault(); choose(selected); }
-    if (event.key === "Escape") closeSuggestions();
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      event.preventDefault();
-      suggestions.children[selected].setAttribute("aria-selected", "false");
-      selected = (selected + (event.key === "ArrowDown" ? 1 : -1) + matches.length) % matches.length;
-      suggestions.children[selected].setAttribute("aria-selected", "true");
-      input.setAttribute("aria-activedescendant", suggestions.children[selected].id);
-    }
-  };
+  const form = $("#comment-form"), input = $("#cmx");
   form.onsubmit = async event => {
     event.preventDefault();
     const send = form.querySelector("button[type=submit]");
     const draft = input.value, x = draft.trim(), t = T.find(task => task.id === openId);
     if (!x || !t || send.disabled) return;
-    closeSuggestions();
     send.disabled = true;
-    const mentions = [...new Set([...x.matchAll(mentionPattern)].map(match => mentionIds.get(match[2].slice(1).toLowerCase())))];
     try {
-      await save(t, { cm: arrayUnion({ u: me, x, at: now(), mentions }) });
+      await save(t, { cm: arrayUnion({ u: me, x, at: now() }) });
       if (input.value === draft) input.value = "";
-      const message = mentions.length
-        ? `${P[me].n} nhắc bạn ở "${t.t}": ${Array.from(x).slice(0, 80).join("")}`
-        : `${P[me].n} bình luận ở "${t.t}"`;
-      try { await notify(message, t, mentions.length ? mentions : ["nam", "ta", "pa", t.a]); }
-      catch { toast("Đã lưu bình luận. Không gửi được thông báo."); }
     } catch { /* save() hiển thị lỗi. */ }
     finally { send.disabled = false; }
   };
@@ -381,12 +320,12 @@ async function save(t, patch, x) { try { await updateDoc(doc(db, "tasks", t.id),
 
 async function move(id, st) {
   const t = T.find(x => x.id === id); if (!t || t.st === st) return;
-  if ((st === "done" || t.st === "done") && !P[me].admin) { toast("Chỉ người có quyền duyệt được chuyển vào hoặc ra khỏi Done. Hãy gửi sang Chờ duyệt."); return; }
+  if ((st === "done" || t.st === "done") && !P[me].admin) { toast("Không có quyền chuyển vào hoặc ra khỏi Xong."); return; }
   const lb = COLS.find(c => c[0] === st)[1];
   const patch = { st }; if (st === "done") patch.doneAt = now();
   await save(t, patch, "chuyển sang " + lb);
-  if (st === "review") notify(`${P[me].n} gửi "${t.t}" chờ duyệt`, t, ["nam", "ta", "pa"]);
-  if (st === "done") notify(`${P[me].n} duyệt Done: "${t.t}"`, t, ["nam", "ta", "pa"]);
+  if (st === "review") notify(`"${t.t}" chờ duyệt`, t, [OWNER]);
+  if (st === "done") notify(`Đã duyệt Xong: "${t.t}"`, t, [OWNER]);
 }
 
 function garaForm(t) {
@@ -456,15 +395,15 @@ function openTask(id, refresh) {
   const run = t.aiRun?.status;
   const xs = t.exportReq?.status;
   $("#dlg").innerHTML = `<h2>${esc(t.t)}</h2>
- <div class="meta" style="margin-bottom:10px">${av(t.a)} ${esc(nm(t.a))} · <span class="pill">${brandName(t.b)}</span><span class="pill">${esc(t.ty)}</span><span class="pill">${lb}</span>${dueTag(t)}${t.rep ? `<span class="pill">↻ ${esc(t.rep)}</span>` : ""}</div>
- <div class="row"><label>Người giao</label><div>${esc(nm(t.by))}</div><label>Hạn chót</label><div>${fmt(t.due)}</div><label>Ưu tiên</label><div>${esc(t.pr)}</div><label>Mô tả</label><div style="white-space:pre-wrap">${esc(t.desc) || "<i style='color:#998'>Chưa có</i>"}</div>${link ? `<label>Link</label><div><a href="${esc(link)}" target="_blank" rel="noopener">${esc(link)}</a></div>` : ""}</div>
+ <div class="meta" style="margin-bottom:10px"><span class="pill">${brandName(t.b)}</span><span class="pill">${esc(t.ty)}</span><span class="pill">${lb}</span>${dueTag(t)}${t.rep ? `<span class="pill">↻ ${esc(t.rep)}</span>` : ""}</div>
+ <div class="row"><label>Hạn chót</label><div>${fmt(t.due)}</div><label>Ưu tiên</label><div>${esc(t.pr)}</div><label>Mô tả</label><div style="white-space:pre-wrap">${esc(t.desc) || "<i style='color:#998'>Chưa có</i>"}</div>${link ? `<label>Link</label><div><a href="${esc(link)}" target="_blank" rel="noopener">${esc(link)}</a></div>` : ""}</div>
  ${t.ai ? `<div class="sec"><h4>${t.ai.engine === "codex" ? "Codex làm, Claude QA" : "Claude đang làm"}</h4><div class="meta">${esc(t.ai.step)}</div><div class="prog"><i style="width:${+t.ai.p || 0}%"></i></div>${kv ? `<img src="${esc(kv)}" style="width:100%;margin-top:10px;border-radius:8px" alt="KV chờ duyệt">` : ""}</div>` : ""}
  ${run === "queued" ? `<div class="sec"><div class="meta">Đang chờ Claude trên Mac nhận việc</div></div>` : ""}
+ ${reviewBlock(t)}
  <div class="acts">
-  ${t.st !== "done" && t.st !== "review" ? `<button class="btn" data-a="review">${adm ? "Gửi chờ duyệt" : "Báo Done"}</button>` : ""}
-  ${t.st === "review" && adm ? `<button class="btn ok" data-a="approve">Duyệt — Done</button><button class="btn" data-a="fix">Yêu cầu sửa</button>` : ""}
+  ${t.st !== "done" && t.st !== "review" ? `<button class="btn" data-a="review">Gửi chờ duyệt</button>` : ""}
+  ${t.st === "review" && adm ? `<button class="btn ok" data-a="approve">Duyệt — Xong</button><button class="btn" data-a="fix">Yêu cầu sửa</button>` : ""}
   ${t.st !== "done" && t.st === "todo" ? `<button class="btn" data-a="doing">Bắt đầu làm</button>` : ""}
-  <button class="btn" data-a="ping">🔔 Báo cả team</button>
   ${P[me].ai && (run === "queued" || run === "running") ? `<button class="btn" data-a="stopai">Dừng AI</button>` : ""}
   ${P[me].ai && t.st !== "done" && run !== "queued" && run !== "running" && (!t.ai || t.ai.wait || run === "done" || run === "cancel") ? `<button class="btn ai" data-a="rerun">${t.ai ? "Sửa prompt và chạy lại" : "Giao cho AI"}</button>` : ""}
   ${t.st === "done" ? `<button class="btn ok" data-a="xpng">Xuất ảnh</button>` : ""}
@@ -475,19 +414,21 @@ function openTask(id, refresh) {
  ${garaForm(t)}
  ${P[me].ai ? `<div id="rbox" style="display:none;background:#efe4c8;border-radius:8px;padding:10px;margin-bottom:8px"><b style="font-size:13px">Prompt gửi AI (chỉ Quốc Nam thấy) — Tự động chọn Claude hoặc Codex</b><textarea id="rx" style="min-height:110px">${esc(t.t + "\n" + (t.desc || "") + (t.link ? "\nLink: " + t.link : "") + "\n" + (t.cm || []).filter(c => c.x.startsWith("Yêu cầu sửa")).map(c => "- " + nm(c.u) + ": " + c.x).join("\n"))}</textarea><div class="acts" style="margin:6px 0 0;align-items:center"><label for="rlane">Làn</label><select id="rlane" style="width:auto;max-width:100%"><option value="template" ${t.aiRun?.lane !== "sang-tao" ? "selected" : ""}>Template nhanh</option><option value="sang-tao" ${t.aiRun?.lane === "sang-tao" ? "selected" : ""}>Sáng tạo (3 concept nháp)</option></select><select id="rmode" aria-label="Chế độ" style="width:auto${t.aiRun?.lane !== "sang-tao" ? ";display:none" : ""}"><option value="nhap">Nháp nhanh (8–15 phút)</option><option value="chuan">Chuẩn (đủ quy trình)</option></select><button class="btn ai sm" data-a="rerunok">Chạy</button></div></div>` : ""}
  <div data-fix-field="fixbox" style="display:none;background:#fff3d6;border-radius:8px;padding:10px;margin-bottom:8px"><b style="font-size:13px">Cần sửa gì?</b>${fbHtml(t.ty)}<textarea data-fix-field="fixx" placeholder="Góp ý khác (không bắt buộc)"></textarea><div data-fix-field="fixe" style="color:#c0392b;font-size:12px"></div><div class="acts" style="margin:6px 0 0"><button class="btn pri sm" data-a="fixok">Gửi yêu cầu sửa</button></div></div>
+ ${taskQuestions(t)}
  <section class="sec"><h4>Checklist</h4><ul id="check-items" class="check-items"></ul>
   <form id="check-add" class="task-inline-form"><input id="check-text" aria-label="Mục checklist mới" placeholder="Thêm mục checklist"><button class="btn sm" type="submit">Thêm</button></form>
  </section>
  <section class="sec"><h4>Bình luận</h4><div id="comment-list">${commentList(t)}</div>
   <form id="comment-form" class="task-inline-form">
-   <div class="comment-entry"><input id="cmx" aria-label="Viết bình luận" placeholder="Viết bình luận" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="mention-list">
-   <div id="mention-list" role="listbox" aria-label="Gắn thành viên" hidden></div></div>
+   <div class="comment-entry"><input id="cmx" aria-label="Viết bình luận" placeholder="Viết bình luận" autocomplete="off"></div>
    <button class="btn sm" type="submit">Gửi</button>
   </form>
  </section>
  <div class="sec"><h4>Lịch sử</h4><div id="task-history">${historyHtml(t)}</div></div>`;
   $("#ov").classList.add("on");
   $("#dlg").querySelectorAll("[data-a]").forEach(b => b.onclick = () => act(t, b.dataset.a).catch(() => {}));
+  if (t.ai?.output) $("#task-output").textContent = t.ai.output;
+  bindQuestionForms($("#dlg"));
   $("#cmx").value = commentDraft || "";
   bindComment();
   bindGaraForm(t);
@@ -524,12 +465,10 @@ async function act(t, a, root = $("#dlg")) {
     const patch = { st: "doing", cm: arrayUnion({ u: me, x: "Yêu cầu sửa: " + x, at: now() }) };
     if (t.ai && me === "nam") patch.ai = { ...t.ai, step: "Chờ Quốc Nam xem lại góp ý và sửa prompt", wait: 1 };
     await save(t, patch, "yêu cầu sửa, chuyển về Đang làm");
-    notify(`${P[me].n} yêu cầu sửa "${t.t}"`, t, t.ai ? ["nam"] : [t.a]);
-    if (t.ai && me !== "nam") toast("Đã báo Quốc Nam xem lại và chạy lại AI");
+    notify(`Yêu cầu sửa "${t.t}"`, t, [OWNER]);
     field("fixbox").style.display = "none"; openTask(t.id);
     return;
   }
-  if (a === "ping") { await save(t, {}, "báo cả team"); notify(`${P[me].n}: cập nhật "${t.t}" — ${COLS.find(c => c[0] === t.st)[1]}`, t, ["nam", "ta", "pa"]); toast("Đã báo cả team"); return; }
   if (a === "gara") {
     const form = $("#gara-form"), toggle = $('[data-a="gara"]');
     form.hidden = !form.hidden;
@@ -590,7 +529,6 @@ function confirmBox(t) {
 
 export function newTask(edit) {
   const E = edit && edit.id ? edit : null;
-  const opt = o => Object.entries(P).map(([k, v]) => `<option value="${k}" ${k === o ? "selected" : ""}>${v.n}</option>`).join("");
   const d = E ? new Date(E.due) : new Date(Date.now() + 3 * 864e5); if (!E) d.setHours(17, 0, 0, 0);
   const local = new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
   openId = null;
@@ -598,7 +536,6 @@ export function newTask(edit) {
   $("#dlg").innerHTML = `<h2>${E ? "Sửa task" : "Task mới"}</h2>
  <div class="row"><label>Tên task</label><input id="f_t" placeholder="KV ưu đãi rửa xe cuối năm" value="${E ? esc(E.t) : ""}">
  <label>Thương hiệu</label><select id="f_b"><option value="bb" ${sel(E ? E.b : brand, "bb")}>Bonbon Mobility</option><option value="vetc" ${sel(E ? E.b : brand, "vetc")}>VETC Rửa Xe</option></select>
- <label>Người làm</label><select id="f_a">${opt(E ? E.a : (me === "ta" ? "pa" : me))}</select>
  <label>Hạn chót</label><input id="f_d" type="datetime-local" value="${local}">
  <label>Ưu tiên</label><select id="f_p">${["Cao","Trung bình","Thấp"].map(x => `<option ${sel(E ? E.pr : "Trung bình", x)}>${x}</option>`).join("")}</select>
  <label>Loại việc</label><select id="f_y">${TYPES.map(x => `<option ${sel(E?.ty, x)}>${x}</option>`).join("")}</select>
@@ -615,19 +552,19 @@ export function newTask(edit) {
     const due = new Date($("#f_d").value);
     if (!Number.isFinite(due.getTime())) { $("#f_e").textContent = "Chọn hạn chót"; return; }
     if (E) {
-      const patch = { b: $("#f_b").value, t: tt, ty: $("#f_y").value, a: $("#f_a").value, due: due.toISOString(), pr: $("#f_p").value, rep: $("#f_r").value, desc: $("#f_x").value, link: l };
-      try { await save(E, patch, "sửa thông tin task"); if (patch.a !== E.a) notify(`${P[me].n} giao cho ${P[patch.a].n}: "${tt}"`, E, [patch.a]); brand = patch.b; openTask(E.id); }
+      const patch = { b: $("#f_b").value, t: tt, ty: $("#f_y").value, due: due.toISOString(), pr: $("#f_p").value, rep: $("#f_r").value, desc: $("#f_x").value, link: l };
+      try { await save(E, patch, "sửa thông tin task"); brand = patch.b; openTask(E.id); }
       catch (e) { $("#f_e").textContent = "Không lưu được: " + (e.code || e.message); }
       return;
     }
     const todo = $("#f_check").value.split(/\r?\n/).map(line => line.trim()).filter(Boolean).map(newItem);
-    const t = { b: $("#f_b").value, t: tt, ty: $("#f_y").value, a: $("#f_a").value, by: me, due: due.toISOString(), pr: $("#f_p").value, st: "todo", rep: $("#f_r").value, desc: $("#f_x").value, link: l, todo, cm: [], h: [[me, "tạo task", now()].join("|")], at: now() };
-    try { const r = await addDoc(collection(db, "tasks"), t); brand = t.b; render(); closeDlg(); if (t.a !== me) notify(`${P[me].n} giao cho ${P[t.a].n}: "${t.t}"`, { id: r.id, ...t }, [t.a]); }
+    const t = { b: $("#f_b").value, t: tt, ty: $("#f_y").value, a: OWNER, by: me, due: due.toISOString(), pr: $("#f_p").value, st: "todo", rep: $("#f_r").value, desc: $("#f_x").value, link: l, todo, cm: [], h: [[me, "tạo task", now()].join("|")], at: now() };
+    try { const r = await addDoc(collection(db, "tasks"), t); brand = t.b; render(); closeDlg(); }
     catch (e) { $("#f_e").textContent = "Không tạo được: " + e.code; }
   };
 }
 document.querySelectorAll(".tab").forEach(e => e.onclick = () => { brand = e.dataset.b; render(); });
-$("#mine").onchange = updateFilters; $("#bNew").onclick = newTask;
+$("#bNew").onclick = newTask;
 $("#bBell").onclick = () => { $("#panel").classList.toggle("on"); try { pushLabel(); } catch {} };
 $("#ov").onclick = e => { if (e.target.id === "ov") closeDlg(); };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
@@ -642,7 +579,6 @@ function selectView(next) {
     else button.removeAttribute("aria-current");
   }
   if (next === "now") renderNow($("#view-now"));
-  if (next === "review") renderReview();
   if (next === "office") openOffice();
   if (next === "tools") import("./tools.js").then(m => m.renderTools($("#view-tools"))).catch(() => { $("#view-tools").textContent = "Không tải được Mini tools. Tải lại trang để thử lại."; });
   if (next === "intro") import("./intro.js").then(m => m.renderIntro($("#view-intro"))).catch(() => {});
@@ -670,7 +606,7 @@ function openOffice() {
   scene.classList.add("loading");
   $("#office-status").textContent = "Đang tải bản đồ 3D…";
   villageLoading = import("./village.js")
-    .then(module => module.initVillage({ onReview: () => selectView("review") }))
+    .then(module => module.initVillage({ onReview: () => selectView("board") }))
     .then(instance => {
       village = instance;
       $("#office-status").textContent = "";
@@ -686,62 +622,38 @@ async function leaveSceneFullscreen() {
   const s = $("#scene"); if (s.classList.contains("full")) $("#tb-fs").click();
 }
 $("#tb-new").onclick = async () => { await leaveSceneFullscreen(); newTask(); };
-$("#ch-wait").onclick = async () => { await leaveSceneFullscreen(); selectView("review"); };
+$("#ch-wait").onclick = async () => { await leaveSceneFullscreen(); selectView("board"); };
 
 function updateTaskViews() {
-  $("#review-count").textContent = reviewTasks().length;
   syncVillage();
-  if (view === "review") renderReview();
   if (questionsLoaded) renderQuestions();
 }
 
-function renderReview() {
-  const tasks = reviewTasks();
-  const root = $("#review-detail");
-  const task = tasks.find(t => t.id === reviewId);
-  // Keep the open edit request while background task updates arrive.
-  const previousBox = root.querySelector('[data-fix-field="fixbox"]');
-  const editing = previousBox?.style.display === "block" && root.dataset.task === task?.id;
-  const focusedField = editing && previousBox.contains(document.activeElement) ? document.activeElement : null;
-  $("#review-list").innerHTML = tasks.map(t => `<button class="btn review-task" data-review-id="${esc(t.id)}"${t.id === task?.id ? ' aria-current="true"' : ""}>
-    <strong>${esc(t.t)}</strong><br><span class="pill">${brandName(t.b)}</span></button>`).join("")
-    || '<p class="review-muted">Chưa có task chờ duyệt.</p>';
-  $("#review-list").querySelectorAll("[data-review-id]").forEach(button => {
-    button.onclick = () => { reviewId = button.dataset.reviewId; renderReview(); };
-  });
-  if (!task) {
-    reviewId = null;
-    root.removeAttribute("data-task");
-    root.innerHTML = '<p class="review-muted">Chọn một task để xem chi tiết.</p>';
-    return;
-  }
-  const kv = "";
-  root.dataset.task = task.id;
-  root.innerHTML = `<h2>${esc(task.t)}</h2><span class="pill">${brandName(task.b)}</span>
-    ${kv ? `<img class="preview" src="${esc(kv)}" alt="KV chờ duyệt">` : ""}
-    ${task.ai?.output ? '<section class="sec"><h4>Nội dung AI</h4><p id="review-output" class="review-copy"></p></section>' : ""}
-    ${garaStatus(task) ? `<span class="pill">${garaStatus(task)}</span>` : ""}
-    <section class="sec"><h4>Mô tả</h4><p class="review-copy">${esc(task.desc) || "Chưa có mô tả."}</p></section>
-    <section class="sec"><h4>Bình luận</h4>${(task.cm || []).map(c =>
-      `<div class="cm"><b>${esc(nm(c.u))}</b> <span class="log">${fmt(c.at)}</span><p class="review-copy">${commentHtml(c.x)}</p></div>`).join("") || '<p class="review-muted">Chưa có bình luận.</p>'}</section>
-    ${P[me]?.admin ? `<div class="acts"><button class="btn ok" data-a="approve">Duyệt</button><button class="btn" data-a="fix">Yêu cầu sửa</button></div>
-    <div data-fix-field="fixbox" class="fixbox" style="display:none">
-     <label for="review-fix">Cần sửa gì?</label>${fbHtml(task.ty)}
-     <textarea id="review-fix" data-fix-field="fixx" placeholder="Góp ý khác (không bắt buộc)"></textarea>
-     <div data-fix-field="fixe" class="fix-error" role="status"></div>
-     <button class="btn pri sm" data-a="fixok">Gửi yêu cầu sửa</button>
-    </div>` : ""}`;
-  if (task.ai?.output) root.querySelector("#review-output").textContent = task.ai.output;
-  if (editing && P[me]?.admin) {
-    root.querySelector('[data-fix-field="fixbox"]').replaceWith(previousBox);
-    focusedField?.focus({ preventScroll: true });
-  }
-  root.querySelectorAll("[data-a]").forEach(button => {
-    button.onclick = async () => {
-      button.disabled = true;
-      try { await act(task, button.dataset.a, root); } catch { /* save() báo lỗi qua toast. */ }
-      finally { button.disabled = false; }
-    };
+// Khối duyệt trong màn chi tiết task (thay cho tab Duyệt cũ): output AI, điểm QA, link CapCut.
+function reviewBlock(t) {
+  const qa = String(t.ai?.step || "").match(/QA\s*([\d.,]+)\s*\/\s*10/)?.[1];
+  const capcut = safeUrl(t.capcut);
+  if (!t.ai?.output && !qa && !capcut) return "";
+  return `<section class="sec"><h4>Kết quả chờ duyệt</h4>
+  ${qa ? `<p class="meta">Điểm QA: <b>${esc(qa)}/10</b></p>` : ""}
+  ${capcut ? `<p class="meta">CapCut: <a href="${esc(capcut)}" target="_blank" rel="noopener">${esc(capcut)}</a></p>` : ""}
+  ${t.ai?.output ? '<p id="task-output" class="review-copy"></p>' : ""}</section>`;
+}
+// Câu hỏi của agent gắn với task này (trả lời ngay trong màn chi tiết).
+function taskQuestions(t) {
+  const list = questions.filter(q => q.task === t.id && !hasAnswer(q));
+  if (!list.length) return "";
+  return `<section class="sec"><h4>Câu hỏi chờ trả lời</h4>${list.map(q => `<article class="review-question"><strong>${esc(q.x)}</strong>
+   ${q.bat_buoc ? '<span class="pill">Bắt buộc</span>' : ""}
+   <form class="question-form" data-question="${esc(q.id)}"><input aria-label="Trả lời: ${esc(q.x)}" placeholder="Câu trả lời" required>
+   <button class="btn sm" ${pendingAnswers.has(q.id) ? "disabled" : ""}>Lưu</button></form></article>`).join("")}</section>`;
+}
+function bindQuestionForms(root) {
+  root.querySelectorAll("form.question-form[data-question]").forEach(form => {
+    const id = form.dataset.question, input = form.querySelector("input");
+    input.value = answerDrafts.get(id) || "";
+    input.oninput = () => answerDrafts.set(id, input.value);
+    form.onsubmit = event => { event.preventDefault(); input.blur(); saveAnswer(id, input.value.trim()); };
   });
 }
 
@@ -780,12 +692,13 @@ function renderQuestions() {
       try { await updateDoc(doc(db, "questions", id), { answer: v, answeredBy: me, answeredAt: now() }); toast("Đã sửa câu trả lời."); }
       catch { toast("Không sửa được câu trả lời."); } };
   });
+  if (openId && $("#ov").classList.contains("on") && !$("#dlg").querySelector("input:focus")) openTask(openId, true);
   pending.querySelectorAll("form").forEach(form => {
     const id = form.dataset.question;
     const input = form.querySelector("input");
     input.value = answerDrafts.get(id) || "";
     input.oninput = () => answerDrafts.set(id, input.value);
-    form.onsubmit = event => { event.preventDefault(); saveAnswer(id, input.value.trim()); };
+    form.onsubmit = event => { event.preventDefault(); input.blur(); saveAnswer(id, input.value.trim()); };
     if (selection && id === focusKey) { input.focus({ preventScroll: true }); input.setSelectionRange(...selection); }
   });
 }
@@ -817,11 +730,11 @@ onAuthStateChanged(auth, u => {
   unsub.forEach(f => f()); unsub = [];
   stopNow();
   me = u ? byEmail(u.email) : null;
-  if (u && !me) { $("#lerr").textContent = `Tài khoản ${u.email} chưa được duyệt vào app.`; signOut(auth); }
   $("#boot")?.remove();
-  $("#login").classList.toggle("hide", !!me); $("#app").classList.toggle("hide", !me);
+  $("#denied").classList.toggle("hide", !(u && !me));
+  $("#login").classList.toggle("hide", !!u); $("#app").classList.toggle("hide", !me);
   T = []; N = []; rooms = {}; questions = []; questionsError = false; questionsLoaded = false;
-  firstN = true; reviewId = null; showAnswered = false;
+  firstN = true; showAnswered = false;
   weekOffset = 0;
   answerDrafts.clear(); pendingAnswers.clear();
   $("#panel").classList.remove("on");
@@ -831,7 +744,7 @@ onAuthStateChanged(auth, u => {
   renderQuestions();
   if (!me) return;
   render();
-  $("#who").innerHTML = `${av(me)} ${P[me].n}${P[me].admin ? " · duyệt" : ""}`;
+  $("#who").innerHTML = `${av(me)} ${P[me].n}`;
   startNow({ db, root: $("#view-now"), badge: $("#now-count"), toast });
   unsub.push(onSnapshot(collection(db, "tasks"), s => { T = s.docs.map(d => ({ cm: [], h: [], ...d.data(), id: d.id })); render(); updateTaskViews(); if (openId) openTask(openId, true); }));
   unsub.push(onSnapshot(query(collection(db, "notifications"), orderBy("at", "desc"), limit(60)), s => {
@@ -854,4 +767,5 @@ onAuthStateChanged(auth, u => {
   }, () => { questionsError = true; renderQuestions(); }));
 });
 
+$("#bOut2").onclick = () => signOut(auth);
 import("./files.js").then(m => m.initFiles({ db, getMe: () => me, getOpenId: () => openId, getTasks: () => T, toast, notify, isAdmin: () => !!P[me]?.admin }));

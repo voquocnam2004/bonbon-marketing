@@ -1,5 +1,12 @@
 [
  {
+  "v": "2.2",
+  "date": "2026-12-16",
+  "items": [
+   "App cá nhân: bỏ phân quyền nhiều người; gộp Duyệt vào Bảng task (cột Chờ duyệt); đổi tab Giới thiệu thành Cập nhật"
+  ]
+ },
+ {
   "v": "2.1",
   "date": "2026-12-16",
   "items": [
