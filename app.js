@@ -1,4 +1,4 @@
-if (location.hostname.endsWith("github.io")) location.replace("https://bonbon-marketing-651e0.web.app/" + location.search + location.hash);
+if (/github\.io$|^bonbon-marketing-651e0\./.test(location.hostname)) location.replace("https://hoaquason-su.web.app/" + location.search + location.hash);
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getFirestore, collection, doc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, query, orderBy, limit, arrayUnion, arrayRemove, runTransaction, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";

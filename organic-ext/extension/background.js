@@ -8,7 +8,7 @@ const READ_ONLY_BRIDGE_ACTIONS = new Set(['listPosts', 'preview', 'jobStatus', '
 const BRIDGE_RETRY_DELAYS = [4000, 8000, 16000];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const ready = chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' });
-const APP_ORIGINS = ['https://bonbon-marketing-651e0.web.app', 'https://bonbon-marketing-651e0.firebaseapp.com'];
+const APP_ORIGINS = ['https://hoaquason-su.web.app', 'https://hoaquason-su.firebaseapp.com', 'https://bonbon-marketing-651e0.web.app', 'https://bonbon-marketing-651e0.firebaseapp.com'];
 const FB_HOSTS = ['www.facebook.com', 'facebook.com', 'm.facebook.com', 'web.facebook.com'];
 const AUTO_ALARM = 'bb-auto';
 const AUTO_GRACE_MS = 600000;
