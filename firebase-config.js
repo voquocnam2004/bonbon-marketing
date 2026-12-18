@@ -1,6 +1,6 @@
 export const firebaseConfig = {
   apiKey: "AIzaSyCm2wGU0tXPz-CqgBg2W-dr6HpnSkCj0YQ",
-  authDomain: "hoaquason-su.web.app",
+  authDomain: "bonbon-marketing-651e0.firebaseapp.com",
   projectId: "bonbon-marketing-651e0",
   storageBucket: "bonbon-marketing-651e0.firebasestorage.app",
   messagingSenderId: "1077954331612",

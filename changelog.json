@@ -20,7 +20,8 @@
    "RMIT: mặc định không giới hạn bài/tuần (999 = ∞), thêm nhãn Bài/tuần",
    "Địa chỉ mới hoaquason-su.web.app (địa chỉ cũ vẫn chạy)",
    "Chuyển hẳn sang hoaquason-su.web.app: địa chỉ cũ tự chuyển hướng",
-   "Thông báo đẩy và tiện ích 0.9.1 nhận địa chỉ mới"
+   "Thông báo đẩy và tiện ích 0.9.1 nhận địa chỉ mới",
+   "Sửa lỗi đăng nhập Google trên địa chỉ mới"
   ],
   "versions": "tiện ích 0.9.1, bridge 0.6"
  },
