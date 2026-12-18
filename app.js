@@ -5,6 +5,7 @@ import { getFirestore, collection, doc, setDoc, addDoc, updateDoc, deleteDoc, on
 import { firebaseConfig, vapidKey, pushUrl } from "./firebase-config.js";
 import { fbHtml, fbWire, fbText } from "./fb-templates.js";
 import { startNow, stopNow, renderNow } from "./now.js";
+import { startHistory, stopHistory, renderHistory } from "./history.js";
 
 const fb = initializeApp(firebaseConfig), auth = getAuth(fb), db = getFirestore(fb);
 const P = {
@@ -579,6 +580,7 @@ function selectView(next) {
     else button.removeAttribute("aria-current");
   }
   if (next === "now") renderNow($("#view-now"));
+  if (next === "history") renderHistory($("#view-history"));
   if (next === "office") openOffice();
   if (next === "tools") import("./tools.js").then(m => m.renderTools($("#view-tools"))).catch(() => { $("#view-tools").textContent = "Không tải được Mini tools. Tải lại trang để thử lại."; });
   if (next === "intro") import("./intro.js").then(m => m.renderIntro($("#view-intro"))).catch(() => {});
@@ -728,7 +730,7 @@ $("#toggle-answered").onclick = () => { showAnswered = !showAnswered; renderQues
 
 onAuthStateChanged(auth, u => {
   unsub.forEach(f => f()); unsub = [];
-  stopNow();
+  stopNow(); stopHistory();
   me = u ? byEmail(u.email) : null;
   $("#boot")?.remove();
   $("#denied").classList.toggle("hide", !(u && !me));
@@ -746,6 +748,7 @@ onAuthStateChanged(auth, u => {
   render();
   $("#who").innerHTML = `${av(me)} ${P[me].n}`;
   startNow({ db, root: $("#view-now"), badge: $("#now-count"), toast });
+  startHistory({ db, root: $("#view-history"), toast });
   unsub.push(onSnapshot(collection(db, "tasks"), s => { T = s.docs.map(d => ({ cm: [], h: [], ...d.data(), id: d.id })); render(); updateTaskViews(); if (openId) openTask(openId, true); }));
   unsub.push(onSnapshot(query(collection(db, "notifications"), orderBy("at", "desc"), limit(60)), s => {
     const fresh = s.docChanges().filter(c => c.type === "added").map(c => c.doc.data());

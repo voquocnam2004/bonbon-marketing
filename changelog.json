@@ -1,10 +1,26 @@
 [
  {
+  "v": "2.3",
+  "date": "2026-12-18",
+  "items": [
+   "Mini tools: thêm khối Cào gara Google Maps (chọn tỉnh, từ khoá, phường/xã",
+   "Bắt đầu/Dừng/Đồng bộ",
+   "Xem tiến độ) điều khiển tiện ích BonBon 0.9",
+   "Cào gara: sửa danh sách tỉnh bị đóng ngay khi bấm",
+   "Cào gara: khối Cào gara không bị vẽ lại theo phần Organic (sửa danh sách tỉnh tự đóng)"
+  ],
+  "versions": "tiện ích 0.9.0, bridge 0.6"
+ },
+ {
   "v": "2.2",
   "date": "2026-12-16",
   "items": [
-   "App cá nhân: bỏ phân quyền nhiều người; gộp Duyệt vào Bảng task (cột Chờ duyệt); đổi tab Giới thiệu thành Cập nhật"
-  ]
+   "App cá nhân: bỏ phân quyền nhiều người; gộp Duyệt vào Bảng task (cột Chờ duyệt); đổi tab Giới thiệu thành Cập nhật",
+   "Tab Lịch sử phiên kèm tỷ lệ Claude/Gemini",
+   "Ô Ghi nhanh trên tab Đang làm",
+   "Tab Cập nhật tự ghi khi deploy"
+  ],
+  "versions": "tiện ích 0.8.2, bridge 0.6"
  },
  {
   "v": "2.1",

@@ -1,21 +1,21 @@
 {
   "manifest_version": 3,
-  "name": "BonBon Organic — Bình luận thành khách",
-  "version": "0.8.2",
-  "description": "Thu thập người bình luận, SĐT và thông tin gara trên trang cá nhân (chỉ lấy từ Giới thiệu/tên Trang, lọc rác); hỗ trợ quét toàn bộ có lưu tiến độ và chạy tự động theo lịch 9:00/12:00/15:00 thứ 2–6 từ tab Mini tools của app Bonbon Marketing.",
+  "name": "BonBon Mini tools — Organic & Cào gara",
+  "version": "0.9.0",
+  "description": "Thu thập bình luận Organic (Facebook) và cào gara Google Maps → Google Sheet gara; điều khiển từ tab Mini tools của app Bonbon Marketing.",
   "permissions": [
     "activeTab",
     "scripting",
     "storage",
     "power",
-    "alarms"
+    "alarms",
+    "unlimitedStorage"
   ],
   "host_permissions": [
     "https://www.facebook.com/*",
     "https://web.facebook.com/*",
-    "https://m.facebook.com/*"
-  ],
-  "optional_host_permissions": [
+    "https://m.facebook.com/*",
+    "https://www.google.com/*",
     "https://script.google.com/*",
     "https://script.googleusercontent.com/*"
   ],
@@ -35,7 +35,7 @@
     "service_worker": "background.js"
   },
   "action": {
-    "default_title": "BonBon Organic — mở bảng thu thập"
+    "default_title": "BonBon Mini tools"
   },
   "options_page": "options.html",
   "minimum_chrome_version": "110"

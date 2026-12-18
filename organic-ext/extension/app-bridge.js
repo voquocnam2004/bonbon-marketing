@@ -15,7 +15,7 @@
   window.addEventListener('message', e => {
     if (e.source !== window || e.origin !== ORIGIN || e.data?.source !== 'bb-page') return;
     const { source, ...msg } = e.data;
-    if (!['hello', 'status', 'ping', 'run', 'resume', 'discardFull', 'auto', 'stop', 'jobs', 'options'].includes(msg.type)) return;
+    if (!['hello', 'status', 'ping', 'run', 'resume', 'discardFull', 'auto', 'stop', 'jobs', 'options', 'garaHello', 'garaStart', 'garaStop', 'garaReset', 'garaSync'].includes(msg.type)) return;
     try { connect().postMessage(msg); } catch (err) { port = null; toPage({ type: 'error', error: 'Mất kết nối tiện ích; tải lại trang.' }); }
   });
   toPage({ type: 'present' });

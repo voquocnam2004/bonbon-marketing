@@ -1,4 +1,5 @@
 // Tab Mini tools — điều khiển tiện ích Chrome BonBon Organic qua app-bridge.js.
+import { renderGara } from "./gara-tool.js";
 const MIN_EXT = "0.8.0";
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const KEY = "bb-organic-last";
@@ -189,9 +190,13 @@ function render() {
   const nextLine = auto.enabled ? `Lượt kế tiếp: ${auto.next ? fmt(auto.next) : "Đang tính…"}` : "Đang tắt";
   const statusDisplay = statusText || (last?.summary ? "Lần chạy gần nhất " + fmt(last.summary.finishedAt) + ": " + doneText(last.summary) : "Chưa chạy lần nào.");
 
-  root.innerHTML = `
-  <div class="tools-wrap">
-   <h2>Mini tools</h2>
+  // Khung cố định: phần Organic vẽ lại trong #org-part, khối Cào gara (#gara-card) không bị vẽ lại theo
+  // (vẽ lại làm danh sách tỉnh đang mở bị đóng ngay).
+  if (!root.querySelector("#org-part")) {
+    root.innerHTML = `<div class="tools-wrap"><h2>Mini tools</h2><div id="org-part"></div><div id="gara-card"></div></div>`;
+    renderGara(root.querySelector("#gara-card"));
+  }
+  root.querySelector("#org-part").innerHTML = `
    <article class="tool-card">
     <header class="tool-head">
      <div><h3>Thu thập bình luận Organic</h3>
@@ -234,7 +239,7 @@ function render() {
      }).join("")}
     </tbody></table>` : ""}
    </article>
-  </div>`;
+`;
 
   root.querySelector("#org-full")?.addEventListener("click", () => {
     if (full?.exists) {

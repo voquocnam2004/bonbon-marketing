@@ -1,5 +1,5 @@
 'use strict';
-importScripts('core.js', 'schedule.js');
+importScripts('core.js', 'schedule.js', 'gara-core.js', 'gara.js');
 
 const C = globalThis.BBOrganicCore;
 const S = globalThis.BBOrganicSchedule;
@@ -1306,6 +1306,7 @@ chrome.runtime.onConnect.addListener(port => {
     };
     try {
       await ready;
+      if (typeof msg.type === 'string' && msg.type.startsWith('gara')) return await garaHandle(msg, say);
       if (msg.type === 'hello') return say(await buildState('hello'));
       if (msg.type === 'status') return say(await buildState('state'));
       if (msg.type === 'ping') return say({ type: 'pong' });

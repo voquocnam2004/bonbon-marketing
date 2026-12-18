@@ -1,5 +1,5 @@
 // Tab Đang làm — hộp Chờ bạn quyết + danh sách Phiên đang chạy (realtime từ Firestore).
-import { collection, doc, updateDoc, onSnapshot, query, where, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { collection, doc, addDoc, updateDoc, onSnapshot, query, where, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const DAY_MS = 24 * 36e5;
 const STALE_MS = 30 * 6e4;
@@ -85,7 +85,14 @@ let sessions = [];
 let sessionsLoaded = false;
 let sessionsError = null;
 
+let inbox = [], inboxTotal = 0;
+let inboxLoaded = false;
+let inboxError = null;
+let inboxDraft = "";
+let inboxSaving = false;
+
 const pendingDone = new Set();
+const pendingInboxDone = new Set();
 const openPref = new Map();
 
 function updateBadge() {
@@ -191,6 +198,83 @@ function renderSessions(nowMs) {
   }).join("")}</div>`;
 }
 
+function renderInboxList(nowMs) {
+  if (inboxError) {
+    return `<p class="review-muted now-empty">${esc(errMessage(inboxError))}</p>`;
+  }
+  if (!inboxLoaded) {
+    return `<p class="review-muted now-empty">Đang tải…</p>`;
+  }
+  if (!inbox.length) {
+    return `<p class="review-muted now-empty">Chưa có ghi nhanh nào.</p>`;
+  }
+  return `<div class="now-inbox-list">${inbox.map(it => {
+    const busy = pendingInboxDone.has(it.id);
+    const timeTxt = relTime(it.at, nowMs);
+    const fullTime = fmtFull(it.at);
+    return `<article class="now-card now-inbox-item" data-inbox-id="${esc(it.id)}">
+      <div class="now-inbox-item-body">
+        <div class="now-inbox-text">${esc(it.x)}</div>
+        ${timeTxt ? `<div class="now-time" title="${esc(fullTime)}">${esc(timeTxt)}</div>` : ""}
+      </div>
+      <div class="now-inbox-act">
+        <button class="btn ok now-inbox-done" type="button" data-inbox-done="${esc(it.id)}"${busy ? " disabled" : ""}>${busy ? "Đang lưu…" : "Xong"}</button>
+      </div>
+    </article>`;
+  }).join("")}</div>`;
+}
+
+function syncInboxForm() {
+  const input = root?.querySelector("#now-inbox-input");
+  const saveBtn = root?.querySelector("#now-inbox-save");
+  if (input) input.disabled = inboxSaving;
+  if (saveBtn) {
+    saveBtn.disabled = inboxSaving;
+    saveBtn.textContent = inboxSaving ? "Đang lưu…" : "Lưu";
+  }
+}
+
+async function saveInbox() {
+  if (!ctx?.db || inboxSaving) return;
+  const input = root?.querySelector("#now-inbox-input");
+  const raw = input ? input.value : inboxDraft;
+  const text = raw.trim().slice(0, 1000);
+  if (!text) return;
+  inboxSaving = true;
+  syncInboxForm();
+  try {
+    await addDoc(collection(ctx.db, "inbox"), {
+      x: text,
+      at: new Date().toISOString(),
+      done: false
+    });
+    inboxDraft = "";
+    if (input) input.value = "";
+  } catch (e) {
+    ctx.toast?.("Không lưu được: " + (e.code === "permission-denied" ? "bạn không có quyền làm việc này" : (e.message || e.code)));
+  } finally {
+    inboxSaving = false;
+    syncInboxForm();
+  }
+}
+
+async function markInboxDone(id) {
+  if (!ctx?.db || !id || pendingInboxDone.has(id)) return;
+  pendingInboxDone.add(id);
+  render();
+  try {
+    await updateDoc(doc(ctx.db, "inbox", id), {
+      done: true,
+      doneAt: new Date().toISOString()
+    });
+  } catch (e) {
+    ctx.toast?.("Không cập nhật được: " + (e.code === "permission-denied" ? "bạn không có quyền làm việc này" : (e.message || e.code)));
+  } finally {
+    pendingInboxDone.delete(id);
+    if (root && !root.hidden) render();
+  }
+}
+
 async function markDone(id) {
   if (!ctx?.db || !id || pendingDone.has(id)) return;
   pendingDone.add(id);
@@ -209,32 +293,92 @@ async function markDone(id) {
   }
 }
 
-function render() {
-  if (!root || root.hidden) return;
-  const nowMs = Date.now();
-  const decCount = decisionsLoaded && !decisionsError ? decisions.length : 0;
+function ensureShell() {
+  if (!root || root.querySelector(".now-wrap")) return;
   root.innerHTML = `<div class="now-wrap">
     <section class="now-section" aria-labelledby="now-dec-title">
       <div class="now-sec-head">
         <h2 id="now-dec-title">Chờ bạn quyết</h2>
-        ${decCount ? `<span class="now-sec-count">${decCount} mục</span>` : ""}
+        <span class="now-sec-count" id="now-dec-count"></span>
       </div>
-      ${renderDecisions(nowMs)}
+      <div id="now-dec-body"></div>
+    </section>
+    <section class="now-section" aria-labelledby="now-inbox-title">
+      <div class="now-sec-head">
+        <h2 id="now-inbox-title">Ghi nhanh</h2>
+        <span class="now-sec-count" id="now-inbox-count"></span>
+      </div>
+      <div class="now-card now-inbox-card">
+        <div class="now-inbox-form">
+          <textarea id="now-inbox-input" class="now-inbox-input" rows="2" maxlength="1000" placeholder="Ghi nhanh ý tưởng, việc cần làm…"></textarea>
+          <button id="now-inbox-save" class="btn pri now-inbox-save" type="button">Lưu</button>
+        </div>
+        <div class="now-inbox-foot">
+          <span class="now-inbox-note">Claude đọc mục này khi bạn bảo "làm inbox".</span>
+        </div>
+      </div>
+      <div id="now-inbox-body"></div>
     </section>
     <section class="now-section" aria-labelledby="now-ses-title">
       <div class="now-sec-head">
         <h2 id="now-ses-title">Phiên đang chạy</h2>
       </div>
-      ${renderSessions(nowMs)}
+      <div id="now-ses-body"></div>
     </section>
   </div>`;
 
-  root.querySelectorAll("[data-done]").forEach(btn => {
-    btn.addEventListener("click", () => markDone(btn.dataset.done));
-  });
-  root.querySelectorAll("details[data-steps]").forEach(det => {
-    det.addEventListener("toggle", () => openPref.set(det.dataset.steps, det.open));
-  });
+  const input = root.querySelector("#now-inbox-input");
+  const saveBtn = root.querySelector("#now-inbox-save");
+  if (input) {
+    input.value = inboxDraft;
+    input.addEventListener("input", () => {
+      inboxDraft = input.value;
+    });
+    input.addEventListener("keydown", e => {
+      if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+        e.preventDefault();
+        saveInbox();
+      }
+    });
+  }
+  if (saveBtn) saveBtn.addEventListener("click", saveInbox);
+}
+
+function render() {
+  if (!root || root.hidden) return;
+  ensureShell();
+  const nowMs = Date.now();
+  const decCount = decisionsLoaded && !decisionsError ? decisions.length : 0;
+  const inboxCount = inboxLoaded && !inboxError ? inboxTotal : 0;
+
+  const decCountEl = root.querySelector("#now-dec-count");
+  const decBody = root.querySelector("#now-dec-body");
+  if (decCountEl) decCountEl.textContent = decCount ? `${decCount} mục` : "";
+  if (decBody) {
+    decBody.innerHTML = renderDecisions(nowMs);
+    decBody.querySelectorAll("[data-done]").forEach(btn => {
+      btn.addEventListener("click", () => markDone(btn.dataset.done));
+    });
+  }
+
+  const inboxCountEl = root.querySelector("#now-inbox-count");
+  const inboxBody = root.querySelector("#now-inbox-body");
+  if (inboxCountEl) inboxCountEl.textContent = inboxCount ? `${inboxCount} mục` : "";
+  if (inboxBody) {
+    inboxBody.innerHTML = renderInboxList(nowMs);
+    inboxBody.querySelectorAll("[data-inbox-done]").forEach(btn => {
+      btn.addEventListener("click", () => markInboxDone(btn.dataset.inboxDone));
+    });
+  }
+  syncInboxForm();
+
+  const sesBody = root.querySelector("#now-ses-body");
+  if (sesBody) {
+    sesBody.innerHTML = renderSessions(nowMs);
+    sesBody.querySelectorAll("details[data-steps]").forEach(det => {
+      det.addEventListener("toggle", () => openPref.set(det.dataset.steps, det.open));
+    });
+  }
 }
 
 export function stopNow() {
@@ -244,10 +388,16 @@ export function stopNow() {
   decisions = [];
   decisionsLoaded = false;
   decisionsError = null;
+  inbox = [];
+  inboxLoaded = false;
+  inboxError = null;
+  inboxDraft = "";
+  inboxSaving = false;
   sessions = [];
   sessionsLoaded = false;
   sessionsError = null;
   pendingDone.clear();
+  pendingInboxDone.clear();
   openPref.clear();
   updateBadge();
   if (root) root.innerHTML = "";
@@ -279,6 +429,23 @@ export function startNow(options) {
     render();
   }));
 
+  const inboxQ = query(collection(ctx.db, "inbox"), where("done", "==", false));
+  unsubs.push(onSnapshot(inboxQ, snap => {
+    inboxTotal = snap.size;
+    inbox = snap.docs
+      .map(d => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => (toMs(b.at) || 0) - (toMs(a.at) || 0))
+      .slice(0, 20);
+    inboxLoaded = true;
+    inboxError = null;
+    render();
+  }, err => {
+    inbox = [];
+    inboxLoaded = true;
+    inboxError = err?.code || "error";
+    render();
+  }));
+
   const sesQ = query(collection(ctx.db, "sessions"), orderBy("updatedAt", "desc"), limit(30));
   unsubs.push(onSnapshot(sesQ, snap => {
     sessions = snap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -293,7 +460,7 @@ export function startNow(options) {
   }));
 
   ticker = setInterval(() => {
-    if (root && !root.hidden && (decisionsLoaded || sessionsLoaded)) render();
+    if (root && !root.hidden && (decisionsLoaded || inboxLoaded || sessionsLoaded)) render();
   }, 60000);
 
   render();
