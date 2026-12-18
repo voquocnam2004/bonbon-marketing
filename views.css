@@ -397,3 +397,20 @@ button, .btn { -webkit-appearance: none; appearance: none; color: var(--ink); fo
 .rm-ob{display:flex;gap:6px;flex-wrap:wrap;margin:-4px 0 8px 12px}.rm-ob:empty{display:none}
 .rm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
 .rm-pre{white-space:pre-wrap;font-size:12px;background:#fff;padding:8px;border-radius:6px;max-height:300px;overflow:auto}
+/* RMIT mobile (19/12) */
+.rm input[type=radio],.rm input[type=checkbox]{width:auto;min-height:0;flex:none}
+.rm,.rm *{min-width:0}.rm{overflow-wrap:anywhere}
+.rm-tblw,.rm .rm-card:has(>.rm-tbl){overflow-x:auto}
+.rm-pre,.rm-sec p,.rm-crit{overflow-wrap:anywhere}
+@media (max-width:640px){
+ .rm{padding:10px 10px 40px}.rm-card{padding:12px}
+ .rm button,.rm .btn,.rm-nav a,.rm select,.rm input:not([type=checkbox]):not([type=radio]){min-height:44px}
+ .rm input,.rm select,.rm textarea{font-size:16px}
+ .rm-nav{display:grid;grid-template-columns:1fr 1fr;gap:6px}.rm-nav>*{text-align:center;justify-content:center}
+ .rm-add{grid-template-columns:1fr 1fr}.rm-add>*:first-child{grid-column:1/-1}
+ .rm-tbl{display:block;overflow-x:auto}.rm-tbl th{white-space:nowrap}.rm-tbl td{min-width:64px}
+ .rm-grid{grid-template-columns:1fr}
+ .rm-sh{flex-wrap:wrap}.rm-ob{margin-left:0}
+ .rm-pick .chk{display:flex;min-height:36px;align-items:center}
+ .doors{gap:12px}.door{width:100%;padding:20px 14px}
+}

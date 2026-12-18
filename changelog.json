@@ -1,5 +1,13 @@
 [
  {
+  "v": "2.4",
+  "date": "2026-12-19",
+  "items": [
+   "RMIT: tối ưu điện thoại (nút ≥44px, thanh tab 2×2, bảng cuộn ngang, chữ dài tự xuống dòng)"
+  ],
+  "versions": "tiện ích 0.9.1, bridge 0.6"
+ },
+ {
   "v": "2.3",
   "date": "2026-12-18",
   "items": [
