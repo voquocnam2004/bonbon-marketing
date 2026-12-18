@@ -24,7 +24,10 @@
    "Sửa lỗi đăng nhập Google trên địa chỉ mới",
    "RMIT: sửa câu Đại vương bế quan bị kẹt ở trang nộp bài",
    "RMIT: tab Admin máy chấm (chỉ chủ app): trạng thái, quota Gemini, thống kê, tạm dừng nhận bài",
-   "Nút Chấm lại, Huỷ, Đẩy lên đầu"
+   "Nút Chấm lại, Huỷ, Đẩy lên đầu",
+   "RMIT: chọn dạng bài (Report/Essay/Slides/Khác)",
+   "Nộp slides bằng PDF (link Drive hoặc tải lên ≤25MB)",
+   "Feedback theo từng slide"
   ],
   "versions": "tiện ích 0.9.1, bridge 0.6"
  },

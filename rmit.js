@@ -5,6 +5,9 @@ import { collection, doc, setDoc, addDoc, getDoc, getDocs, deleteDoc, updateDoc,
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const MAX = 10 * 1024 * 1024, PART = 600 * 1024, WEEK = 7 * 864e5, STALE = 5 * 60e3;
 const EXT = { pdf: "application/pdf", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", doc: "application/msword", txt: "text/plain", md: "text/markdown", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp" };
+const TYPES = { report: "Report", essay: "Essay", slides: "Slides", other: "Khác" };
+const typeOf = j => TYPES[j.asmType || "essay"] || esc(j.asmType);
+const DECK_MAX = 25 * 1024 * 1024;
 const ACCEPT = Object.keys(EXT).map(e => "." + e).join(",");
 const STATUS = { queued: "🧺 Trong giỏ chuối", reading: "📖 Đang đọc bài", reviewing: "🔍 Đang soi", writing: "✍️ Đang viết feedback", qa: "🧐 Đang tự kiểm", done: "🍌 Xong", error: "⚠️ Lỗi", cancelled: "🚫 Đã huỷ" };
 let stats = null, control = null, range = 7, adminInfo = {};
@@ -95,7 +98,10 @@ function form() {
   <h2>Nộp bài cho Đại vương soi 🐒</h2>
   <p class="log">Feedback nửa Anh nửa Việt: chỉ nhận xét và gợi ý sửa, không viết hộ, không chấm điểm.</p>
   <label>Tên assignment<input id="rm-name" required maxlength="200" placeholder="VD: COMM2xxx – Assessment 2 Report"></label>
-  <label>Link Google Docs<input id="rm-url" required type="url" placeholder="https://docs.google.com/document/d/…"></label>
+  <label>Dạng bài<select id="rm-type" required><option value="">— Chọn dạng bài —</option>${Object.entries(TYPES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></label>
+  <label><span id="rm-url-l">Link Google Docs</span><input id="rm-url" type="url" placeholder="https://docs.google.com/document/d/…"></label>
+  <div id="rm-deck-box" hidden><label>…hoặc tải file PDF slides (tối đa 25 MB)<input type="file" id="rm-deck" accept=".pdf,application/pdf"></label>
+  <p class="log">Không nhận Google Slides. Xuất slides ra PDF rồi tải lên đây, hoặc để PDF trên Google Drive và dán link.</p></div>
   <p class="log">Nhớ bật chia sẻ "Bất kỳ ai có đường liên kết – Người xem" (hoặc chia sẻ cho Su) để Đại vương đọc được.</p>
   ${pick("brief", "Brief")}${pick("rubric", "Rubric")}
   <label>Bài mẫu (sample) — 0 đến 3 file<input type="file" id="rm-samples" multiple accept="${ACCEPT}"></label>
@@ -108,6 +114,12 @@ function form() {
 
 function wireForm() {
   const f = ctx.root.querySelector("#rm-form");
+  f.querySelector("#rm-type").onchange = e => {
+    const sl = e.target.value === "slides";
+    f.querySelector("#rm-deck-box").hidden = !sl;
+    f.querySelector("#rm-url-l").textContent = sl ? "Link PDF trên Google Drive (Anyone with the link)" : "Link Google Docs";
+    f.querySelector("#rm-url").placeholder = sl ? "https://drive.google.com/file/d/…" : "https://docs.google.com/document/d/…";
+  };
   for (const key of ["brief", "rubric"]) {
     const t = f.querySelector(`#rm-${key}-t`), fi = f.querySelector(`#rm-${key}-f`);
     f.querySelectorAll(`[name=${key}m]`).forEach(r => r.onchange = () => { const file = r.value === "file" && r.checked; t.hidden = file; fi.hidden = !file; });
@@ -119,7 +131,13 @@ function wireForm() {
     try {
       const name = f.querySelector("#rm-name").value.trim(), url = f.querySelector("#rm-url").value.trim();
       if (!name) return say("Thiếu tên assignment.");
-      if (!/^https:\/\/docs\.google\.com\//.test(url)) return say("Link phải là Google Docs (https://docs.google.com/…).");
+      const type = f.querySelector("#rm-type").value;
+      if (!type) return say("Chọn dạng bài nhé.");
+      const deck = type === "slides" ? f.querySelector("#rm-deck").files[0] : null;
+      if (type === "slides") {
+        if (deck) { if (!/\.pdf$/i.test(deck.name)) return say("Slides phải là file PDF."); if (deck.size > DECK_MAX) return say("PDF quá 25 MB."); }
+        else if (!/^https:\/\/drive\.google\.com\/(file\/d\/|open\?id=)/.test(url)) return say(/docs\.google\.com\/presentation/.test(url) ? "Không nhận Google Slides — xuất ra PDF rồi tải lên, hoặc để PDF trên Drive." : "Cần link PDF trên Google Drive (drive.google.com/file/d/…) hoặc tải PDF lên.");
+      } else if (!/^https:\/\/docs\.google\.com\//.test(url)) return say("Link phải là Google Docs (https://docs.google.com/…).");
       if (weekUsed() >= limitN) return say(`Đã đủ ${limitN} bài/tuần rồi.`);
       const samples = [...f.querySelector("#rm-samples").files];
       if (samples.length > 3) return say("Tối đa 3 file sample.");
@@ -136,11 +154,14 @@ function wireForm() {
       }
       btn.disabled = true;
       for (const [key, x] of files) { say(`Đang tải ${x.name}…`); parts[key] = { file: await upload(x) }; }
+      let deckRef = null;
+      if (deck) { say(`Đang tải ${deck.name}…`); deckRef = await upload(deck); }
       const sref = [];
       for (const [i, x] of samples.entries()) { say(`Đang tải sample ${i + 1}/${samples.length}…`); sref.push(await upload(x)); }
       const note = f.querySelector("#rm-note").value.trim();
-      const job = { ownerEmail: lower(ctx.user.email), ownerName: String(ctx.user.displayName || "").slice(0, 100), asmName: name, docUrl: url, brief: parts.brief, rubric: parts.rubric, samples: sref, status: "queued", createdAt: serverTimestamp() };
+      const job = { ownerEmail: lower(ctx.user.email), ownerName: String(ctx.user.displayName || "").slice(0, 100), asmName: name, asmType: type, docUrl: deck && !/^https:\/\/drive\.google\.com\//.test(url) ? "" : url, brief: parts.brief, rubric: parts.rubric, samples: sref, status: "queued", createdAt: serverTimestamp() };
       if (note) job.note = note;
+      if (deckRef) job.deck = deckRef;
       say("Đang bỏ vào giỏ…");
       const r = await addDoc(collection(ctx.db, "rmit_jobs"), job);
       ctx.toast("Đã nộp! Bài nằm trong giỏ chuối rồi 🍌");
@@ -165,7 +186,7 @@ function row(j, showOwner) {
   const st = STATUS[j.status] || esc(j.status);
   const pos = j.status === "queued" && j.position ? ` · hàng số ${esc(j.position)}` : "";
   return `<a class="rm-row" href="#/rmit/job/${esc(j.id)}"><b>${esc(j.asmName)}</b>
-   <span class="meta">${showOwner ? esc(j.ownerName || j.ownerEmail) + " · " : ""}${when(j.createdAt)} · <span class="pill">${st}</span>${pos}${j.step && j.status !== "done" ? " · " + esc(j.step) : ""}</span></a>`;
+   <span class="meta"><span class="pill">${typeOf(j)}</span> ${showOwner ? esc(j.ownerName || j.ownerEmail) + " · " : ""}${when(j.createdAt)} · <span class="pill">${st}</span>${pos}${j.step && j.status !== "done" ? " · " + esc(j.step) : ""}</span></a>`;
 }
 
 function mine() {
@@ -180,7 +201,7 @@ function jobView(id) {
   if (!j) return `<div class="rm-card"><p>Đang tìm bài… (hoặc bài không thuộc về bạn)</p></div>`;
   const f = j.feedback;
   const head = `<h2>${esc(j.asmName)}</h2><p class="meta">${ctx.owner ? esc(j.ownerName) + " · " + esc(j.ownerEmail) + " · " : ""}${when(j.createdAt)} · <span class="pill">${STATUS[j.status] || esc(j.status)}</span>${j.status === "queued" && j.position ? " · hàng số " + esc(j.position) : ""}</p>
-   <p class="log"><a href="${esc(j.docUrl)}" target="_blank" rel="noopener">Mở bài trên Google Docs ↗</a></p>${ctx.owner ? ownerBox(j) : ""}`;
+   <p class="log"><span class="pill">${typeOf(j)}</span> ${j.deck ? "📎 " + esc(j.deck.name) + " · " : ""}${j.docUrl ? `<a href="${esc(j.docUrl)}" target="_blank" rel="noopener">${j.asmType === "slides" ? "Mở PDF trên Drive ↗" : "Mở bài trên Google Docs ↗"}</a>` : ""}</p>${ctx.owner ? ownerBox(j) : ""}`;
   if (j.status === "error") return `<div class="rm-card">${head}<p class="rm-bad">Có lỗi: ${esc(j.error || "không rõ")}. Nhắn Su nhé.</p></div>`;
   if (j.status !== "done" || !f) {
     return `<div class="rm-card">${head}<p>${esc(j.step || "Đang chờ tới lượt…")}</p>
@@ -192,11 +213,15 @@ function jobView(id) {
   const critText = (f.criteria || []).map(c => `## ${c.name}\nStrengths:\n${c.strengths || ""}\nImprove:\n${c.improve || ""}${(c.quotes || []).map(q => `\n> ${q}`).join("")}`).join("\n\n");
   const sec = (k, t, html, text) => `<section class="rm-sec"><div class="rm-sh"><h3>${t}</h3><button class="btn sm" data-copy="${k}">Copy</button></div>${html}<textarea hidden data-src="${k}">${esc(text)}</textarea></section>`;
   const top3 = (f.top3 || []);
-  const all = [`# ${j.asmName}`, "## Tổng thể", f.overall || "", "## Theo tiêu chí", critText, "## Trích dẫn (RMIT Harvard)", f.citations || "", "## 3 việc nên sửa trước", top3.map((x, i) => `${i + 1}. ${x}`).join("\n")].join("\n\n");
+  const sl = f.slides || [];
+  const slidesText = sl.map(x => `### Slide ${x.n}${x.title ? " – " + x.title : ""}\nNội dung:\n${x.content || ""}\nHình ảnh:\n${x.visual || ""}`).join("\n\n");
+  const slidesHtml = sl.map(x => `<div class="rm-crit"><h4>Slide ${esc(x.n)}${x.title ? " – " + esc(x.title) : ""}</h4><p><b>📝 Nội dung</b></p>${md(x.content || "")}<p><b>🎨 Hình ảnh</b></p>${md(x.visual || "")}</div>`).join("");
+  const all = [`# ${j.asmName}`, "## Tổng thể", f.overall || "", "## Theo tiêu chí", critText, ...(slidesText ? ["## Theo từng slide", slidesText] : []), "## Trích dẫn (RMIT Harvard)", f.citations || "", "## 3 việc nên sửa trước", top3.map((x, i) => `${i + 1}. ${x}`).join("\n")].join("\n\n");
   return `<div class="rm-card">${head}<div class="acts"><button class="btn ok" data-copy="all">Copy toàn bộ feedback</button><textarea hidden data-src="all">${esc(all)}</textarea></div>
   ${sec("top3", "🍌 3 việc nên sửa trước", `<ol>${top3.map(x => `<li>${md(x)}</li>`).join("")}</ol>`, top3.map((x, i) => `${i + 1}. ${x}`).join("\n"))}
   ${sec("overall", "🐒 Tổng thể", md(f.overall || ""), f.overall || "")}
   ${sec("criteria", "📋 Theo tiêu chí rubric", crit, critText)}
+  ${sl.length ? sec("slides", "🖼️ Theo từng slide", slidesHtml, slidesText) : ""}
   ${sec("cite", "📚 Trích dẫn (RMIT Harvard)", md(f.citations || ""), f.citations || "")}</div>`;
 }
 function wireJob() {
