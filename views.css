@@ -394,3 +394,6 @@ button, .btn { -webkit-appearance: none; appearance: none; color: var(--ink); fo
 .rm-tbl{width:100%;border-collapse:collapse;font-size:13px}.rm-tbl td,.rm-tbl th{border-bottom:1px solid var(--line);padding:5px;text-align:left}.rm-tbl input[type=number]{width:70px}.rm-tbl input[type=checkbox]{width:auto}
 .shell-hd a.logo{color:var(--fur)}
 #who2:empty{display:none}
+.rm-ob{display:flex;gap:6px;flex-wrap:wrap;margin:-4px 0 8px 12px}.rm-ob:empty{display:none}
+.rm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.rm-pre{white-space:pre-wrap;font-size:12px;background:#fff;padding:8px;border-radius:6px;max-height:300px;overflow:auto}
