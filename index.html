@@ -1,15 +1,15 @@
 <!DOCTYPE html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Bonbon Marketing</title>
+<title>Hoa quả sơn của Su</title>
 <meta name="theme-color" content="#1E7443"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Bonbon Marketing">
-<link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-title" content="Hoa quả sơn của Su">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg?v=khi1"><link rel="apple-touch-icon" href="icon-192.png?v=khi1">
 
 <style>
-:root{--paper:#f6efdd;--paper2:#efe4c8;--ink:#2b2420;--mute:#7a6c5d;--line:#d9c9a3;--son:#c0392b;--green:#32C864;--dgreen:#1E7443;--gold:#d9a521;--blue:#2f5d8a;--card:#fffaf0}
+:root{--paper:#fbf5df;--paper2:#f6e9bc;--ink:#3a2716;--mute:#7d6a52;--line:#e6d496;--son:#c9651a;--green:#5bab3c;--dgreen:#2f6b2f;--gold:#f2c230;--blue:#2f5d8a;--card:#fffcf1;--banana:#f5c832;--fur:#7a4a26}
 *{box-sizing:border-box}body{margin:0;font-family:-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--paper);color:var(--ink);font-size:14px}
 header{display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--card);border-bottom:2px solid var(--line);position:sticky;top:0;z-index:5;flex-wrap:wrap}
-.logo{font-weight:700;color:var(--dgreen);font-size:17px}.logo small{color:var(--mute);font-weight:400;font-size:12px;margin-left:6px}
+.logo{display:flex;align-items:center;gap:8px;font-weight:800;color:var(--fur);font-size:17px}.logo img{width:30px;height:30px;border-radius:8px}.logo small{color:var(--mute);font-weight:400;font-size:12px;margin-left:6px}
 .sp{flex:1}button,select,input,textarea{font:inherit}
 .btn{border:1.5px solid var(--ink);background:var(--card);border-radius:8px;padding:6px 12px;cursor:pointer}
 .btn.pri{background:var(--son);color:#fff;border-color:var(--son)}.btn.ok{background:var(--dgreen);color:#fff;border-color:var(--dgreen)}
@@ -31,7 +31,7 @@ label.chk{display:flex;gap:5px;align-items:center;font-size:13px;margin-left:8px
 .pill{border-radius:10px;padding:1px 7px;background:var(--paper2);color:var(--ink);font-size:11px}
 .pill.late{background:#f8d4cf;color:#8a1f13}.pill.soon{background:#fbe6b5;color:#7a5200}.pill.hi{background:var(--son);color:#fff}
 .pill.ai{background:#2b2420;color:#f6efdd}.av{width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:10px;font-weight:700}
-.prog{height:5px;background:#e5d8b8;border-radius:3px;margin-top:6px;overflow:hidden}.prog i{display:block;height:100%;background:var(--ink);transition:width .5s}
+.prog{height:5px;background:#e5d8b8;border-radius:3px;margin-top:6px;overflow:hidden}.prog i{display:block;height:100%;background:var(--banana);transition:width .5s}
 .wk{font-size:12px;color:var(--mute);margin:10px 4px 4px;font-weight:600}
 .ov{position:fixed;inset:0;background:rgba(40,30,20,.45);display:none;align-items:flex-start;justify-content:center;z-index:20;overflow:auto;padding:30px 10px}
 .ov.on{display:flex}.dlg{background:var(--card);border-radius:12px;width:min(640px,100%);padding:18px 20px;border:2px solid var(--ink)}
@@ -53,15 +53,34 @@ textarea{min-height:60px}.acts{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0
 .demo a{color:#ffd77a}
 
 #login{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:80vh;gap:14px;text-align:center}
-#login h1{color:var(--dgreen);margin:0}.hide{display:none!important}
+#login h1{color:var(--fur);margin:0;font-size:30px}#login .mk{width:120px;height:120px;border-radius:28px;box-shadow:0 6px 0 #d9a91d,0 14px 30px rgba(122,74,38,.25)}#login{background:radial-gradient(circle at 50% 35%,#fff6cf 0,transparent 55%)}.hide{display:none!important}
 </style><link rel="stylesheet" href="views.css"></head><body>
-<div id="boot" style="display:flex;align-items:center;justify-content:center;min-height:80vh;color:#1E7443;font-weight:600">Bonbon Marketing · đang tải…</div>
-<div id="login" class="hide"><h1>Bonbon Marketing</h1><p>App cá nhân. Đăng nhập bằng tài khoản Google của chủ app.</p>
-<button class="btn pri" id="bLogin">Đăng nhập với Google</button><div id="lerr" style="color:#c0392b"></div></div>
-<div id="denied" class="hide" style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:80vh;gap:14px;text-align:center"><h1 style="color:var(--dgreen);margin:0">Bonbon Marketing</h1><p>App cá nhân — không có quyền truy cập</p><button class="btn" id="bOut2">Đăng xuất</button></div>
+<div id="boot" style="display:flex;align-items:center;justify-content:center;min-height:80vh;color:#7a4a26;font-weight:600">🐒 Hoa quả sơn của Su · khỉ đang hái chuối…</div>
+<div id="login" class="hide"></div><div id="denied" class="hide"><button id="bOut2" hidden></button></div>
+<div id="shell" class="hide">
+<header class="shell-hd">
+ <a class="logo" href="#/" style="text-decoration:none"><img src="icon.svg?v=khi1" alt="">Hoa quả sơn của Su</a>
+ <div class="sp"></div>
+ <div class="role" id="who2"></div>
+ <button class="btn pri" id="bLogin">Đăng nhập với Google</button>
+ <button class="btn sm" id="bOut3" hidden>Đăng xuất</button>
+</header>
+<div id="lerr" style="color:#c0392b;text-align:center"></div>
+<section id="home" aria-label="Trang chủ">
+ <div class="home-hero"><img class="mk" src="icon.svg?v=khi1" alt=""><h1>Hoa quả sơn của Su</h1><p class="home-sub">🍌 Núi riêng của Su — chọn một cửa động để vào.</p></div>
+ <div class="doors">
+  <a class="door door-bb" id="dBonbon" href="#/bonbon"><span class="ic">🚗</span><b>BonBon</b><small>Phòng marketing agent</small></a>
+  <a class="door door-rm" id="dRmit" href="#/rmit"><span class="ic">📚</span><b>RMIT</b><small>Nộp bài, nhận feedback từ Đại vương</small></a>
+ </div>
+ <p class="door-note" id="doorNote"></p>
+ <!-- Khối giới thiệu: sau này thay bằng portfolio (sửa intro.js) -->
+ <div id="home-intro"></div>
+</section>
+<section id="rmit" aria-label="RMIT" hidden></section>
+</div>
 <div id="app" class="hide">
 <header>
- <div class="logo">Bonbon Marketing</div>
+ <a class="logo" href="#/" style="text-decoration:none" title="Về trang chủ"><img src="icon.svg?v=khi1" alt="">Hoa quả sơn của Su</a>
  <nav class="app-tabs" aria-label="Trang làm việc">
   <button class="btn" data-view="now" aria-controls="view-now" aria-current="page">Đang làm <span class="now-badge" id="now-count" hidden>0</span></button>
   <button class="btn" data-view="board" aria-controls="view-board">Bảng task</button>
@@ -69,7 +88,7 @@ textarea{min-height:60px}.acts{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0
   <button class="btn" data-view="office" aria-controls="view-office">Văn phòng</button>
   <button class="btn" data-view="tools" aria-controls="view-tools">Mini tools</button>
   <button class="btn" data-view="history" aria-controls="view-history">Lịch sử</button>
-  <button class="btn" data-view="intro" aria-controls="view-intro">Cập nhật</button>
+
  </nav>
  <div class="sp"></div>
  <div class="role" id="who"></div>
@@ -98,7 +117,6 @@ textarea{min-height:60px}.acts{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0
 </div>
 <section id="view-now" aria-label="Đang làm"></section>
 <section id="view-history" aria-label="Lịch sử" hidden></section>
-<section id="view-intro" aria-label="Cập nhật" hidden></section>
 <section id="view-tools" aria-label="Mini tools" hidden></section>
 <section id="view-board" aria-label="Bảng task" hidden>
 <div class="board" id="board"></div>

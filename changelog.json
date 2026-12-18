@@ -7,7 +7,17 @@
    "Bắt đầu/Dừng/Đồng bộ",
    "Xem tiến độ) điều khiển tiện ích BonBon 0.9",
    "Cào gara: sửa danh sách tỉnh bị đóng ngay khi bấm",
-   "Cào gara: khối Cào gara không bị vẽ lại theo phần Organic (sửa danh sách tỉnh tự đóng)"
+   "Cào gara: khối Cào gara không bị vẽ lại theo phần Organic (sửa danh sách tỉnh tự đóng)",
+   "Đổi tên web thành Hoa quả sơn của Su",
+   "Giao diện khỉ – chuối: icon khỉ, màu vàng chuối/nâu lông khỉ, trang đăng nhập mới",
+   "Văn phòng thành núi Hoa quả sơn: nhân viên thành khỉ (trưởng phòng đeo vòng kim cô), cây chuối có buồng, đảo núi Hoa Quả Sơn có thác Thủy Liêm",
+   "Logo khỉ hiện đúng (bỏ ảnh logo cũ trong bộ nhớ đệm)",
+   "Trang chủ mới với 2 cửa BonBon và RMIT",
+   "Khách đăng nhập chỉ thấy trang chủ, bạn trong danh sách vào được RMIT",
+   "Tab RMIT: nộp bài, bài của tôi, xem feedback 4 phần có nút copy",
+   "Trang quản lý RMIT cho chủ app",
+   "Sửa lệch 2 nút trên trang chủ",
+   "RMIT: mặc định không giới hạn bài/tuần (999 = ∞), thêm nhãn Bài/tuần"
   ],
   "versions": "tiện ích 0.9.0, bridge 0.6"
  },

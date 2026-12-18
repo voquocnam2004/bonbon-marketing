@@ -112,7 +112,7 @@ $("#bOut").onclick = () => signOut(auth);
 let unsub = [];
 
 function sysNotify(x) {
-  try { if ("Notification" in window && Notification.permission === "granted" && document.hidden) new Notification("Bonbon Marketing", { body: x, icon: "icon-192.png" }); } catch (e) {}
+  try { if ("Notification" in window && Notification.permission === "granted" && document.hidden) new Notification("Hoa quả sơn của Su", { body: x, icon: "icon-192.png" }); } catch (e) {}
 }
 const pushKey = "bb-push-token";
 function pushLabel() { let on = false; try { on = !!localStorage.getItem(pushKey) && Notification.permission === "granted"; } catch {} $("#bPush").textContent = on ? "Tắt trên thiết bị này" : "Bật trên thiết bị này"; return on; }
@@ -224,7 +224,7 @@ async function notify(x, t, to) {
   const ref = await addDoc(collection(db, "notifications"), { x, t: t.id, at: now(), from: me, to, r: [] });
   if (pushUrl) fetch(pushUrl, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: ref.id }), keepalive: true }).catch(() => {});
 }
-function toast(x) { const e = document.createElement("div"); e.className = "toast"; e.innerHTML = `<div class="ic">B</div><div><b>Bonbon Marketing</b><br>${esc(x)}</div>`; $("#toasts").appendChild(e); setTimeout(() => e.remove(), 5000); }
+function toast(x) { const e = document.createElement("div"); e.className = "toast"; e.innerHTML = `<div class="ic">🐒</div><div><b>Hoa quả sơn của Su</b><br>${esc(x)}</div>`; $("#toasts").appendChild(e); setTimeout(() => e.remove(), 5000); }
 const H = x => arrayUnion([me, x, now()].join("|"));
 const hist = t => (t.h || []).map(s => typeof s === "string" ? s.split("|") : s);
 const historyHtml = t => hist(t).slice().reverse().map(h =>
@@ -583,7 +583,6 @@ function selectView(next) {
   if (next === "history") renderHistory($("#view-history"));
   if (next === "office") openOffice();
   if (next === "tools") import("./tools.js").then(m => m.renderTools($("#view-tools"))).catch(() => { $("#view-tools").textContent = "Không tải được Mini tools. Tải lại trang để thử lại."; });
-  if (next === "intro") import("./intro.js").then(m => m.renderIntro($("#view-intro"))).catch(() => {});
   $("#task-tools").hidden = next !== "board" && next !== "calendar";
   if (next === "board" || next === "calendar") render();
 }
@@ -733,8 +732,11 @@ onAuthStateChanged(auth, u => {
   stopNow(); stopHistory();
   me = u ? byEmail(u.email) : null;
   $("#boot")?.remove();
-  $("#denied").classList.toggle("hide", !(u && !me));
-  $("#login").classList.toggle("hide", !!u); $("#app").classList.toggle("hide", !me);
+  authUser = u; rmitAllowed = false;
+  route();
+  if (u && !me) getDoc(doc(db, "rmit_users", String(u.email || "").toLowerCase()))
+    .then(s => { if (authUser === u) { rmitAllowed = s.exists() && s.data().allowed === true; route(); } })
+    .catch(() => {});
   T = []; N = []; rooms = {}; questions = []; questionsError = false; questionsLoaded = false;
   firstN = true; showAnswered = false;
   weekOffset = 0;
@@ -771,4 +773,30 @@ onAuthStateChanged(auth, u => {
 });
 
 $("#bOut2").onclick = () => signOut(auth);
+$("#bOut3").onclick = () => signOut(auth);
+
+// ===== Trang chủ + phân quyền: khách → trang chủ; rmit_users → thêm RMIT; chủ app → BonBon =====
+let authUser = null, rmitAllowed = false, rmitMod = null;
+const isOwner = () => !!me;
+const canRmit = () => isOwner() || rmitAllowed;
+function route() {
+  const u = authUser, h = location.hash.replace(/^#\/?/, "");
+  const [page, ...rest] = h.split("/");
+  const wantBonbon = page === "bonbon" && isOwner();
+  const wantRmit = !!(page === "rmit" && u && canRmit());
+  $("#app").classList.toggle("hide", !wantBonbon);
+  $("#shell").classList.toggle("hide", wantBonbon);
+  $("#home").hidden = wantRmit; $("#rmit").hidden = !wantRmit;
+  $("#bLogin").hidden = !!u; $("#bOut3").hidden = !u;
+  $("#who2").textContent = u ? (u.displayName || "") : "";
+  $("#dBonbon").hidden = !isOwner(); $("#dRmit").hidden = !(u && canRmit());
+  $("#doorNote").textContent = !u ? "Đăng nhập để xem cửa động dành cho bạn." : (!isOwner() && !canRmit()) ? "🐒 Bạn đang ở sân trước Hoa Quả Sơn. Muốn vào động RMIT thì nhắn Su thêm tài khoản của bạn nhé." : "";
+  if (wantRmit) {
+    const load = rmitMod ? Promise.resolve(rmitMod) : import("./rmit.js").then(m => (rmitMod = m));
+    load.then(m => m.showRmit({ db, root: $("#rmit"), user: u, owner: isOwner(), path: rest, toast }))
+      .catch(() => { $("#rmit").textContent = "Không tải được trang RMIT. Tải lại trang để thử lại."; });
+  } else rmitMod?.stopRmit?.();
+}
+addEventListener("hashchange", route);
+import("./intro.js").then(m => m.renderIntro($("#home-intro"))).catch(() => {});
 import("./files.js").then(m => m.initFiles({ db, getMe: () => me, getOpenId: () => openId, getTasks: () => T, toast, notify, isAdmin: () => !!P[me]?.admin }));
