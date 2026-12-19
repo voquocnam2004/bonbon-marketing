@@ -8,6 +8,10 @@ const EXT = { pdf: "application/pdf", docx: "application/vnd.openxmlformats-offi
 const TYPES = { report: "Report", essay: "Essay", slides: "Slides", other: "Khác" };
 const typeOf = j => TYPES[j.asmType || "essay"] || esc(j.asmType);
 const DECK_MAX = 25 * 1024 * 1024;
+// Ô Môn + Excel: chỉ bật (true) khi máy chấm 1.3.0 đã chạy và firestore.rules mới đã deploy.
+const SUBJECT_ON = true;
+const SUBJECTS = { auto: "Tự nhận", finance: "Finance", accounting: "Accounting", logistics: "Logistics & Supply Chain", general: "Khác" };
+const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 const ACCEPT = Object.keys(EXT).map(e => "." + e).join(",");
 const STATUS = { queued: "🧺 Trong giỏ chuối", reading: "📖 Đang đọc bài", reviewing: "🔍 Đang soi", writing: "✍️ Đang viết feedback", qa: "🧐 Đang tự kiểm", done: "🍌 Xong", error: "⚠️ Lỗi", cancelled: "🚫 Đã huỷ" };
 let stats = null, control = null, range = 7, adminInfo = {};
@@ -99,11 +103,13 @@ function form() {
   <p class="log">Feedback nửa Anh nửa Việt: chỉ nhận xét và gợi ý sửa, không viết hộ, không chấm điểm.</p>
   <label>Tên assignment<input id="rm-name" required maxlength="200" placeholder="VD: COMM2xxx – Assessment 2 Report"></label>
   <label>Dạng bài<select id="rm-type" required><option value="">— Chọn dạng bài —</option>${Object.entries(TYPES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></label>
+  ${SUBJECT_ON ? `<label>Môn<select id="rm-subject">${Object.entries(SUBJECTS).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></label>` : ""}
   <label><span id="rm-url-l">Link Google Docs</span><input id="rm-url" type="url" placeholder="https://docs.google.com/document/d/…"></label>
   <div id="rm-deck-box" hidden><label>…hoặc tải file PDF slides (tối đa 25 MB)<input type="file" id="rm-deck" accept=".pdf,application/pdf"></label>
   <p class="log">Không nhận Google Slides. Xuất slides ra PDF rồi tải lên đây, hoặc để PDF trên Google Drive và dán link.</p></div>
   <p class="log">Nhớ bật chia sẻ "Bất kỳ ai có đường liên kết – Người xem" (hoặc chia sẻ cho Su) để Đại vương đọc được.</p>
   ${pick("brief", "Brief")}${pick("rubric", "Rubric")}
+  ${SUBJECT_ON ? `<label>File Excel tính toán (không bắt buộc, .xlsx, tối đa 10 MB)<input type="file" id="rm-workbook" accept=".xlsx,${XLSX}"></label>` : ""}
   <label>Bài mẫu (sample) — 0 đến 3 file<input type="file" id="rm-samples" multiple accept="${ACCEPT}"></label>
   <label>Ghi chú cho Đại vương<textarea id="rm-note" maxlength="2000" placeholder="Muốn soi kỹ phần nào? Deadline khi nào?"></textarea></label>
   <p id="rm-quota" class="log">${quota()}</p>
@@ -152,16 +158,23 @@ function wireForm() {
         if (!EXT[(x.name.split(".").pop() || "").toLowerCase()]) return say("Chưa nhận loại file: " + x.name + " (nhận pdf, docx, doc, txt, md, ảnh).");
         if (x.size > MAX) return say("File quá 10 MB: " + x.name);
       }
+      const wb = f.querySelector("#rm-workbook")?.files[0], subject = f.querySelector("#rm-subject")?.value;
+      if (wb && !/\.xlsx$/i.test(wb.name)) return say("File Excel phải là .xlsx (không nhận .xls, .xlsm).");
+      if (wb && wb.size > MAX) return say("File Excel quá 10 MB.");
       btn.disabled = true;
       for (const [key, x] of files) { say(`Đang tải ${x.name}…`); parts[key] = { file: await upload(x) }; }
       let deckRef = null;
       if (deck) { say(`Đang tải ${deck.name}…`); deckRef = await upload(deck); }
+      let wbRef = null;
+      if (wb) { say(`Đang tải ${wb.name}…`); wbRef = await upload(wb); }
       const sref = [];
       for (const [i, x] of samples.entries()) { say(`Đang tải sample ${i + 1}/${samples.length}…`); sref.push(await upload(x)); }
       const note = f.querySelector("#rm-note").value.trim();
       const job = { ownerEmail: lower(ctx.user.email), ownerName: String(ctx.user.displayName || "").slice(0, 100), asmName: name, asmType: type, docUrl: deck && !/^https:\/\/drive\.google\.com\//.test(url) ? "" : url, brief: parts.brief, rubric: parts.rubric, samples: sref, status: "queued", createdAt: serverTimestamp() };
       if (note) job.note = note;
       if (deckRef) job.deck = deckRef;
+      if (subject) job.subject = subject;
+      if (wbRef) job.workbook = wbRef;
       say("Đang bỏ vào giỏ…");
       const r = await addDoc(collection(ctx.db, "rmit_jobs"), job);
       ctx.toast("Đã nộp! Bài nằm trong giỏ chuối rồi 🍌");
@@ -173,7 +186,7 @@ function wireForm() {
 }
 
 async function upload(file) {
-  const ext = (file.name.split(".").pop() || "").toLowerCase(), mime = EXT[ext];
+  const ext = (file.name.split(".").pop() || "").toLowerCase(), mime = ext === "xlsx" ? XLSX : EXT[ext];
   const buf = await file.arrayBuffer(), n = Math.max(1, Math.ceil(buf.byteLength / PART));
   const ref = doc(collection(ctx.db, "rmit_files"));
   await setDoc(ref, { by: lower(ctx.user.email), name: file.name.slice(0, 120), mime, size: file.size, parts: n, done: false, at: new Date().toISOString() });
@@ -201,7 +214,7 @@ function jobView(id) {
   if (!j) return `<div class="rm-card"><p>Đang tìm bài… (hoặc bài không thuộc về bạn)</p></div>`;
   const f = j.feedback;
   const head = `<h2>${esc(j.asmName)}</h2><p class="meta">${ctx.owner ? esc(j.ownerName) + " · " + esc(j.ownerEmail) + " · " : ""}${when(j.createdAt)} · <span class="pill">${STATUS[j.status] || esc(j.status)}</span>${j.status === "queued" && j.position ? " · hàng số " + esc(j.position) : ""}</p>
-   <p class="log"><span class="pill">${typeOf(j)}</span> ${j.deck ? "📎 " + esc(j.deck.name) + " · " : ""}${j.docUrl ? `<a href="${esc(j.docUrl)}" target="_blank" rel="noopener">${j.asmType === "slides" ? "Mở PDF trên Drive ↗" : "Mở bài trên Google Docs ↗"}</a>` : ""}</p>${ctx.owner ? ownerBox(j) : ""}`;
+   <p class="log"><span class="pill">${typeOf(j)}</span> ${j.subject && j.subject !== "auto" ? `<span class="pill">${esc(SUBJECTS[j.subject] || j.subject)}</span> ` : ""}${j.workbook ? "📊 " + esc(j.workbook.name) + " · " : ""}${j.deck ? "📎 " + esc(j.deck.name) + " · " : ""}${j.docUrl ? `<a href="${esc(j.docUrl)}" target="_blank" rel="noopener">${j.asmType === "slides" ? "Mở PDF trên Drive ↗" : "Mở bài trên Google Docs ↗"}</a>` : ""}</p>${ctx.owner ? ownerBox(j) : ""}`;
   if (j.status === "error") return `<div class="rm-card">${head}<p class="rm-bad">Có lỗi: ${esc(j.error || "không rõ")}. Nhắn Su nhé.</p></div>`;
   if (j.status !== "done" || !f) {
     return `<div class="rm-card">${head}<p>${esc(j.step || "Đang chờ tới lượt…")}</p>
@@ -282,8 +295,11 @@ function ownerBox(j) {
   return `<div class="rm-crit"><b>Admin</b>${ownerBtns(j)}
    ${m ? `<p class="log">⏱ đọc ${d.reading ?? "-"}s · soi ${d.reviewing ?? "-"}s · viết ${d.writing ?? "-"}s · QA ${d.qa ?? "-"}s · tổng ${d.total ?? "-"}s · QA ${esc(m.qaRounds ?? "-")} vòng${(m.qaReasons || []).length ? " (" + m.qaReasons.map(esc).join(", ") + ")" : ""}</p>
    <p class="log">Claude ${m.claude?.calls ?? 0} lần, ${tok(m.claude)} tok, ~$${(m.claude?.costUsd ?? 0).toFixed(3)} (quy đổi giá API, không phải tiền thật) · Gemini ${m.gemini?.calls ?? 0} lần, ${tok(m.gemini)} tok</p>` : info ? `<p class="log">Chưa có số đo.</p>` : ""}
+   ${info?.subject ? `<p class="log">Môn máy đã dùng: ${esc(SUBJECTS[info.subject] || info.subject)}</p>` : ""}
+   ${info?.numberCheck ? numberLine(info.numberCheck) : ""}
    ${info?.errorDetail ? `<details><summary>Chi tiết lỗi</summary><pre class="rm-pre">${esc(info.errorDetail)}</pre></details>` : ""}</div>`;
 }
+const numberLine = n => `<p class="log">🧮 Phép tính: ${esc(n.ok ?? 0)} khớp · ${esc(n.mismatch ?? 0)} lệch · ${esc(n.unchecked ?? 0)} chưa kiểm được · nhất quán: ${esc(typeof n.consistency === "object" ? JSON.stringify(n.consistency) : n.consistency ?? "-")}${n.error ? " · lỗi: " + esc(n.error) : ""}</p>`;
 const tok = x => { const n = (x?.inTok || 0) + (x?.outTok || 0); return n > 1e6 ? (n / 1e6).toFixed(1) + "M" : n > 1e3 ? Math.round(n / 1e3) + "k" : n; };
 function wireOwnerBtns() {
   ctx.root.querySelectorAll(".rm-ob button").forEach(b => b.onclick = async e => {
