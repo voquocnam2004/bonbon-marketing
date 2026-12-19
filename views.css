@@ -397,6 +397,14 @@ button, .btn { -webkit-appearance: none; appearance: none; color: var(--ink); fo
 .rm-ob{display:flex;gap:6px;flex-wrap:wrap;margin:-4px 0 8px 12px}.rm-ob:empty{display:none}
 .rm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
 .rm-pre{white-space:pre-wrap;font-size:12px;background:#fff;padding:8px;border-radius:6px;max-height:300px;overflow:auto}
+/* RMIT ô tệp, folder Drive */
+.rm-field{margin:12px 0}.rm-field>b,.rm-field>label>b{display:block;font-size:13px;margin-bottom:4px}
+.rm-l{display:block;margin:10px 0;font-weight:600;font-size:13px}.rm-l input{margin-top:4px;font-weight:400}
+.rm-file>label{position:relative;display:inline-flex;align-items:center;cursor:pointer}.rm .rm-file input{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;cursor:pointer}
+.rm-file>label:focus-within{outline:2px solid var(--son);outline-offset:2px}
+.rm-file .rm-bad{margin:4px 0 0;font-size:13px}.rm-file .rm-bad:empty{display:none}
+.rm-fi{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;padding:4px 4px 4px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:14px}.rm-fi small{color:var(--mute);white-space:nowrap}.rm-fi .btn{flex:none;min-width:36px}
+.rm-tip{font-size:13px;margin:8px 0}.rm-tip .btn{display:inline-flex;align-items:center;margin:0 6px 4px 0}.rm-inl{display:flex;gap:6px;margin-top:4px}.rm-inl input{flex:1}
 /* RMIT mobile (19/12) */
 .rm input[type=radio],.rm input[type=checkbox]{width:auto;min-height:0;flex:none}
 .rm,.rm *{min-width:0}.rm{overflow-wrap:anywhere}
@@ -409,7 +417,7 @@ button, .btn { -webkit-appearance: none; appearance: none; color: var(--ink); fo
  .rm-nav{display:grid;grid-template-columns:1fr 1fr;gap:6px}.rm-nav>*{text-align:center;justify-content:center}
  .rm-add{grid-template-columns:1fr 1fr}.rm-add>*:first-child{grid-column:1/-1}
  .rm-tbl{display:block;overflow-x:auto}.rm-tbl th{white-space:nowrap}.rm-tbl td{min-width:64px}
- .rm-grid{grid-template-columns:1fr}
+ .rm-grid{grid-template-columns:1fr}.rm-fi .btn{min-width:44px}.rm-nav>*:last-child:nth-child(odd){grid-column:1/-1}
  .rm-sh{flex-wrap:wrap}.rm-ob{margin-left:0}
  .rm-pick .chk{display:flex;min-height:36px;align-items:center}
  .doors{gap:12px}.door{width:100%;padding:20px 14px}
