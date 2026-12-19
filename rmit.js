@@ -13,13 +13,14 @@ const SUBJECT_ON = true;
 const SUBJECTS = { auto: "Tự nhận", finance: "Finance", accounting: "Accounting", logistics: "Logistics & Supply Chain", general: "Khác" };
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 // Góp ý đợt 1 (Cài đặt, folder Drive, link sample/research, phạm vi): chỉ bật khi máy chấm 1.4.0 đã chạy và rules mới đã deploy.
-const V14 = false;
+const V14 = true;
 const LANGS = { mix: "Nửa Anh nửa Việt", en: "Tiếng Anh", vi: "Tiếng Việt" };
 const SCOPES = { both: "Nội dung + trình bày", content: "Chỉ nội dung", visual: "Chỉ trình bày" };
 const scopeFor = t => t === "slides" ? "both" : "content";
 const LINK = /^https:\/\/(drive\.google\.com\/(file\/d\/|open\?id=)|docs\.google\.com\/document\/d\/)/;
 const norm = u => u.trim().replace(/^(https:\/\/(?:drive|docs)\.google\.com\/(?:file|document))\/u\/\d+\//, "$1/"); // bỏ /u/0/ để máy chấm đọc được
 const safe = u => /^https:\/\//.test(u || "") ? u : "";
+const linkify = t => esc(t).replace(/https:\/\/[^\s<]+[^\s<.,;:)]/g, u => `<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
 const opts = (o, on) => Object.entries(o).map(([k, v]) => `<option value="${k}"${k === on ? " selected" : ""}>${v}</option>`).join("");
 const ACCEPT = Object.keys(EXT).map(e => "." + e).join(",");
 const STATUS = { queued: "🧺 Trong giỏ chuối", reading: "📖 Đang đọc bài", reviewing: "🔍 Đang soi", writing: "✍️ Đang viết feedback", qa: "🧐 Đang tự kiểm", done: "🍌 Xong", error: "⚠️ Lỗi", cancelled: "🚫 Đã huỷ" };
@@ -345,7 +346,7 @@ function admin() {
 }
 function userDrive(u) {
   const d = u.drive, url = safe(d?.url);
-  return `<div class="log">${d?.status === "ready" && url ? `<a href="${esc(url)}" target="_blank" rel="noopener">📁 Folder ↗</a>` : d?.status === "error" ? `<span class="rm-bad">Folder lỗi: ${esc(d.error || "không rõ")}</span>` : u.allowed ? "Folder: đang tạo" : "Chưa có folder"}</div>`;
+  return `<div class="log">${d?.status === "ready" && url ? `<a href="${esc(url)}" target="_blank" rel="noopener">📁 Folder ↗</a>` : d?.status === "error" ? `<span class="rm-bad">Folder lỗi: ${linkify(d.error || "không rõ")}</span>${url ? ` <a href="${esc(url)}" target="_blank" rel="noopener">📁 Folder ↗</a>` : ""}` : u.allowed ? "Folder: đang tạo" : "Chưa có folder"}</div>`;
 }
 function driveAdmin() {
   const mail = worker?.driveEmail, root = control?.driveRoot, d = stats?.drive;
@@ -353,7 +354,7 @@ function driveAdmin() {
    <p>1. Tạo một folder trong Drive, chia sẻ quyền <b>Editor</b> cho email này:</p>
    <p>${mail ? `<code id="rm-dmail">${esc(mail)}</code> <button type="button" class="btn sm" id="rm-dcopy">Copy</button>` : `<span class="log">Máy chấm chưa gửi email lên.</span>`}</p>
    <form id="rm-droot"><label for="rm-droot-i">2. Dán link folder đó vào đây:</label><div class="rm-inl"><input id="rm-droot-i" value="${esc(root ? "https://drive.google.com/drive/folders/" + root : "")}" placeholder="https://drive.google.com/drive/folders/…"><button class="btn pri sm">Lưu</button></div></form>
-   <p class="log">${!root ? "Chưa đặt folder gốc." : !d ? "Đã lưu, chờ máy chấm kiểm tra." : `${d.ok ? "✅ Máy chấm vào được folder gốc" : `<span class="rm-bad">⚠️ Lỗi Drive: ${esc(d.error || "không rõ")}</span>`}${d.checkedAt ? " · kiểm " + ago(d.checkedAt) + " trước" : ""}`}</p></div>`;
+   <p class="log">${!root ? "Chưa đặt folder gốc." : !d ? "Đã lưu, chờ máy chấm kiểm tra." : `${d.ok ? "✅ Máy chấm vào được folder gốc" : `<span class="rm-bad">⚠️ Lỗi Drive: ${linkify(d.error || "không rõ")}</span>`}${d.checkedAt ? " · kiểm " + ago(d.checkedAt) + " trước" : ""}`}</p></div>`;
 }
 function wireDrive() {
   const r = ctx.root, c = r.querySelector("#rm-dcopy"), fm = r.querySelector("#rm-droot");

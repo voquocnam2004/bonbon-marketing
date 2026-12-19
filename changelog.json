@@ -7,7 +7,10 @@
    "Sửa đăng nhập trên app iPhone (xác thực ngay trên hoaquason-su.web.app)",
    "RMIT: chọn môn (Finance, Accounting, Logistics) và nộp kèm file Excel",
    "RMIT: nút ✕ xoá từng tệp, chọn thêm sample thì cộng dồn",
-   "Admin ghi rõ chữ token"
+   "Admin ghi rõ chữ token",
+   "RMIT: tab Cài đặt (ngôn ngữ feedback, folder Drive riêng)",
+   "Chọn phạm vi soi",
+   "Link sample nặng và link research cho slides"
   ],
   "versions": "tiện ích 0.9.1, bridge 0.6"
  },
